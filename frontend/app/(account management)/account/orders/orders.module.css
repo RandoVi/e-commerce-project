@@ -1,0 +1,445 @@
+/* Premium and sleek styles for orders page */
+.ordersPage {
+  max-width: 100%;
+  margin: 0;
+  background: var(--color-forest-light);
+  padding: 3rem 1rem 4rem 1rem;
+  font-family: "Segoe UI", "Inter", Arial, sans-serif;
+}
+
+.ordersContainer {
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.ordersHeader {
+  font-size: 2.8rem;
+  font-weight: 800;
+  color: var(--color-sand);
+  margin-bottom: 2rem;
+  text-align: left;
+  letter-spacing: -0.02em;
+  padding: 0 1.5rem;
+}
+
+/* ── Controls bar ─────────────────────────────────── */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.5rem;
+  background: var(--color-mint);
+  border: 1px solid var(--color-sage);
+  border-radius: var(--radius-md);
+  margin-bottom: 1.5rem;
+}
+
+.filterGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.filterLabel {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.filterSelect {
+  padding: 0.45rem 0.85rem;
+  background: var(--color-light-gray);
+  border: 1px solid var(--color-slate);
+  border-radius: var(--radius-sm);
+  color: var(--color-charcoal);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color var(--transition-base);
+}
+
+.filterSelect:focus {
+  outline: none;
+  border-color: var(--color-primary-light);
+}
+
+.resultCount {
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+/* ── Table ────────────────────────────────────────── */
+.ordersTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 0.6rem;
+  background: transparent;
+}
+
+.ordersTableHead {
+  background: transparent;
+}
+
+.ordersTableHeader {
+  background: transparent;
+  color: #89a9c9;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s;
+}
+.sortable:hover {
+  color: #c5dcf0;
+}
+
+.sortIconNeutral {
+  opacity: 0.4;
+  margin-left: 4px;
+}
+.sortIconActive {
+  color: #60a5fa;
+  margin-left: 4px;
+}
+
+.ordersTableBody {
+  background: transparent;
+}
+
+.ordersTableRow {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+  border: 1px solid #f1f3f5;
+}
+.ordersTableRow:hover {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
+}
+
+.ordersTableCell {
+  padding: 1rem 1.25rem;
+  color: #1a2633;
+  font-size: 0.93rem;
+  border: none;
+  vertical-align: middle;
+}
+
+/* First / last cell rounded corners to match row */
+.ordersTableRow td:first-child {
+  border-radius: 12px 0 0 12px;
+}
+.ordersTableRow td:last-child {
+  border-radius: 0 12px 12px 0;
+}
+
+.orderNumber {
+  font-weight: 700;
+  color: #2d5a2d;
+  font-family: "Monaco", "Courier New", monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+}
+.orderDate {
+  color: #64748b;
+}
+
+/* ── Status badges ────────────────────────────────── */
+.orderStatus {
+  display: inline-block;
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.statusPending {
+  background: #fef3c7;
+  color: #92400e;
+}
+.statusPaid {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.statusProcessing {
+  background: #ddd6fe;
+  color: #5b21b6;
+}
+.statusShipped {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.statusDelivered {
+  background: #d1fae5;
+  color: #065f46;
+}
+.statusFailed {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.statusCancelled {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.statusRefunded {
+  background: #f3e8ff;
+  color: #7e22ce;
+}
+
+.orderTotal {
+  font-weight: 700;
+  color: #15803d;
+  font-size: 1.05rem;
+}
+
+.itemCount {
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 20px;
+}
+
+/* ── Buttons ──────────────────────────────────────── */
+.detailsBtn {
+  display: inline-block;
+  padding: 0.5rem 1.1rem;
+  background: linear-gradient(135deg, #2d5a2d 0%, #3d6a3d 100%);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(45, 90, 45, 0.25);
+}
+.detailsBtn:hover {
+  background: linear-gradient(135deg, #1a3d1a 0%, #2d5a2d 100%);
+  transform: translateY(-1px);
+}
+
+.orderLink {
+  display: inline-block;
+  padding: 0.6rem 1.2rem;
+  background: linear-gradient(135deg, #2d5a2d 0%, #3d6a3d 100%);
+  color: #fff;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 12px rgba(45, 90, 45, 0.25);
+}
+.orderLink:hover {
+  background: linear-gradient(135deg, #1a3d1a 0%, #2d5a2d 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(45, 90, 45, 0.35);
+}
+
+.backButton {
+  display: inline-block;
+  margin-bottom: 2rem;
+  padding: 0.55rem 1.4rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.backButton:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* ── Detail / expanded row ────────────────────────── */
+.detailRow {
+  background: transparent;
+}
+
+.detailCell {
+  padding: 0 0 0.8rem 0 !important;
+  border: none !important;
+  background: transparent;
+}
+
+.detailPanel {
+  background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin: 0 0.25rem;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.04);
+  animation: slideDown 0.22s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.detailGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+}
+
+.detailSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.detailSectionTitle {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 0.5rem 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+.detailItemsList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.detailItem {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e9ecef;
+}
+.detailItem:last-child {
+  border-bottom: none;
+}
+
+.detailItemImg {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #dee2e6;
+  flex-shrink: 0;
+}
+
+.detailItemInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.detailItemName {
+  font-weight: 600;
+  color: #1a2633;
+  font-size: 0.9rem;
+}
+
+.detailItemMeta {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.detailItemTotal {
+  font-weight: 700;
+  color: #15803d;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.detailTotals {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid #dee2e6;
+}
+
+.detailTotalRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.95rem;
+  color: #1a2633;
+}
+.detailTotalRow strong {
+  color: #15803d;
+  font-size: 1.05rem;
+}
+
+.shippingAddress {
+  font-style: normal;
+  color: #475569;
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+/* ── Empty state ──────────────────────────────────── */
+.ordersEmpty {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  padding: 4rem 2rem;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 1.1rem;
+}
+
+/* ── Responsive ───────────────────────────────────── */
+@media (max-width: 900px) {
+  .detailGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .ordersHeader {
+    font-size: 1.8rem;
+    padding: 0 1rem;
+  }
+  .ordersTableCell {
+    padding: 0.85rem 0.9rem;
+    font-size: 0.85rem;
+  }
+  .ordersTableHeader {
+    padding: 0.6rem 0.9rem;
+  }
+  .ordersTable {
+    border-spacing: 0 0.4rem;
+  }
+  .controls {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.8rem;
+  }
+  .resultCount {
+    margin-left: 0;
+  }
+}

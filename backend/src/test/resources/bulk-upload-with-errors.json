@@ -1,0 +1,73 @@
+{
+  "products": [
+    {
+      "name": "Valid Product",
+      "description": "This is a valid product",
+      "price": 49.99,
+      "quantity": 50,
+      "sku": "VALID-001",
+      "categoryId": 1,
+      "brand": "TestBrand"
+    },
+    {
+      "description": "Missing product name",
+      "price": 29.99,
+      "quantity": 75,
+      "sku": "INVALID-001",
+      "categoryId": 1
+    },
+    {
+      "name": "Negative Price Product",
+      "description": "This product has negative price",
+      "price": -29.99,
+      "quantity": 50,
+      "sku": "INVALID-002",
+      "categoryId": 1
+    },
+    {
+      "name": "Too Many Decimals Product",
+      "description": "Price has too many decimal places",
+      "price": 29.999,
+      "quantity": 100,
+      "sku": "INVALID-003",
+      "categoryId": 1
+    },
+    {
+      "name": "Negative Quantity Product",
+      "description": "This product has negative quantity",
+      "price": 49.99,
+      "quantity": -50,
+      "sku": "INVALID-004",
+      "categoryId": 1
+    },
+    {
+      "name": "Missing SKU Product",
+      "description": "This product is missing SKU",
+      "price": 59.99,
+      "quantity": 100,
+      "categoryId": 1
+    },
+    {
+      "name": "Invalid Category ID Product",
+      "description": "This product has invalid category ID",
+      "price": 39.99,
+      "quantity": 75,
+      "sku": "INVALID-005",
+      "categoryId": -1
+    },
+    {
+      "name": "Product With Images and Brand Auto Create",
+      "description": "This product has images and will auto-create brand",
+      "price": 99.99,
+      "quantity": 25,
+      "sku": "VALID-002",
+      "categoryId": 2,
+      "brand": "NewBrandToCreate",
+      "imageUrls": [
+        "https://example.com/product-image-1.jpg",
+        "https://example.com/product-image-2.jpg",
+        "https://example.com/product-image-3.jpg"
+      ]
+    }
+  ]
+}

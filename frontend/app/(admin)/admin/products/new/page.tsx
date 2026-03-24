@@ -1,0 +1,205 @@
+"use client";
+import styles from './page.module.css';
+
+import { useState } from 'react';
+import { fetchWithRefresh } from '../../../../services/fetchWithRefresh';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
+export default function NewProductPage() {
+    const router = useRouter();
+    const [formData, setFormData] = useState({
+        name: '',
+        description: '',
+        price: '',
+        quantity: '',
+        categoryId: '',
+        brand: '',
+        sku: '',
+        lengthMm: '',
+        widthMm: '',
+        heightMm: '',
+        weightGrams: ''
+    });
+    const [images, setImages] = useState<File[]>([]);
+    const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+    const [error, setError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
+    };
+
+    const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files || []);
+        setImages(files);
+
+        // Create preview URLs
+        const urls = files.map(file => URL.createObjectURL(file));
+        setPreviewUrls(urls);
+    };
+
+    const removeImage = (index: number) => {
+        const newImages = images.filter((_, i) => i !== index);
+        const newPreviewUrls = previewUrls.filter((_, i) => i !== index);
+        setImages(newImages);
+        setPreviewUrls(newPreviewUrls);
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSubmitting(true);
+        setError(null);
+
+        try {
+            // Use FormData for multipart request if images are provided
+            const formDataToSend = new FormData();
+            formDataToSend.append('name', formData.name);
+            formDataToSend.append('description', formData.description);
+            formDataToSend.append('price', formData.price);
+            formDataToSend.append('quantity', formData.quantity);
+            if (formData.categoryId) formDataToSend.append('categoryId', formData.categoryId);
+            if (formData.brand) formDataToSend.append('brand', formData.brand);
+            formDataToSend.append('sku', formData.sku);
+            if (formData.lengthMm) formDataToSend.append('lengthMm', formData.lengthMm);
+            if (formData.widthMm) formDataToSend.append('widthMm', formData.widthMm);
+            if (formData.heightMm) formDataToSend.append('heightMm', formData.heightMm);
+            if (formData.weightGrams) formDataToSend.append('weightGrams', formData.weightGrams);
+
+            // Add images
+            images.forEach(image => {
+                formDataToSend.append('images', image);
+            });
+
+            const endpoint = images.length > 0 ?
+                `/api/admin/products/with-images` :
+                `/api/admin/products`;
+
+            const res = await fetchWithRefresh(endpoint, {
+                method: 'POST',
+                body: formDataToSend
+            });
+
+            if (res.ok) {
+                router.push('/admin/products');
+            } else {
+                const error = await res.text();
+                setError('Failed to create product: ' + error);
+            }
+        } catch (err) {
+            console.error(err);
+            setError('Error creating product');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    return (
+        <div className={styles.container}>
+            <div className={styles.header}>
+                <h1 className={styles.heading}>Add New Product</h1>
+                <Link href="/admin/products" className={styles.backButton}>← Back to Products</Link>
+            </div>
+
+            {error && <div className={styles.error}>{error}</div>}
+
+            <form onSubmit={handleSubmit} className={styles.form}>
+                <div className={styles.formGroup}>
+                    <label className={styles.label}>Name *</label>
+                    <input name="name" value={formData.name} onChange={handleChange} required className={styles.input} />
+                </div>
+
+                <div className={styles.formGroup}>
+                    <label className={styles.label}>Description</label>
+                    <textarea name="description" value={formData.description} onChange={handleChange} rows={4} className={styles.input} />
+                </div>
+
+                <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Price *</label>
+                        <input name="price" type="number" step="0.01" value={formData.price} onChange={handleChange} required className={styles.input} />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Stock Quantity *</label>
+                        <input name="quantity" type="number" value={formData.quantity} onChange={handleChange} required className={styles.input} />
+                    </div>
+                </div>
+
+                <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Category ID</label>
+                        <input name="categoryId" type="number" value={formData.categoryId} onChange={handleChange} className={styles.input} />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Brand</label>
+                        <input name="brand" value={formData.brand} onChange={handleChange} className={styles.input} />
+                    </div>
+                </div>
+
+
+                <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Length (mm) *</label>
+                        <input name="lengthMm" type="number" value={formData.lengthMm} onChange={handleChange} required min="1" className={styles.input} />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Width (mm) *</label>
+                        <input name="widthMm" type="number" value={formData.widthMm} onChange={handleChange} required min="1" className={styles.input} />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Height (mm) *</label>
+                        <input name="heightMm" type="number" value={formData.heightMm} onChange={handleChange} required min="1" className={styles.input} />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Weight (g) *</label>
+                        <input name="weightGrams" type="number" value={formData.weightGrams} onChange={handleChange} required min="1" className={styles.input} />
+                    </div>
+                </div>
+
+                <div className={styles.formGroup}>
+                    <label className={styles.label}>SKU *</label>
+                    <input name="sku" value={formData.sku} onChange={handleChange} required className={styles.input} />
+                </div>
+
+                <div className={styles.formGroup}>
+                    <label className={styles.label}>Product Images (Optional)</label>
+                    <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={handleImageChange}
+                        className={styles.input}
+                    />
+                    <p className={styles.helperText}>Accepted formats: JPG, PNG, GIF, WebP (Max 5MB per file)</p>
+                </div>
+
+                {previewUrls.length > 0 && (
+                    <div className={styles.imagePreview}>
+                        <h3>Preview Images</h3>
+                        <div className={styles.previewGrid}>
+                            {previewUrls.map((url, index) => (
+                                <div key={index} className={styles.previewItem}>
+                                    <img src={url} alt={`Preview ${index}`} className={styles.previewImage} />
+                                    <button
+                                        type="button"
+                                        onClick={() => removeImage(index)}
+                                        className={styles.removeButton}
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                <div className={styles.buttonGroup}>
+                    <button type="submit" disabled={submitting} className={styles.submitButton}>
+                        {submitting ? 'Creating...' : 'Create Product'}
+                    </button>
+                    <Link href="/admin/products" className={styles.cancelButton}>Cancel</Link>
+                </div>
+            </form>
+        </div>
+    );
+}

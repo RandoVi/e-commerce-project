@@ -1,0 +1,145 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+
+import styles from './order-confirmation.module.css';
+import { fetchOrderByNumber } from '../../../services/orderService';
+
+interface OrderItem {
+    id: number;
+    productId: number;
+    productName: string;
+    imageUrl: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+}
+
+interface OrderDetails {
+    id: number;
+    orderNumber: string;
+    status: string;
+    items: OrderItem[];
+    subtotal: number;
+    shippingCost: number;
+    taxAmount: number;
+    totalAmount: number;
+    totalItems: number;
+    shippingAddress: {
+        firstName: string;
+        lastName: string;
+        addressLine1: string;
+        addressLine2?: string;
+        city: string;
+        state: string;
+        postalCode: string;
+        country: string;
+        phone?: string;
+    };
+    billingAddress?: any;
+    trackingNumber?: string;
+    shippingCarrier?: string;
+    createdAt: string;
+    paidAt?: string;
+    shippedAt?: string;
+    deliveredAt?: string;
+}
+
+export default function OrderConfirmationPage() {
+    const params = useParams();
+    const orderNumber = params.orderNumber as string;
+
+    const [order, setOrder] = useState<OrderDetails | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (orderNumber) {
+            const fetchOrder = async () => {
+                try {
+                    const data = await fetchOrderByNumber(orderNumber);
+                    setOrder(data);
+                } catch (error) {
+                    console.error('Failed to fetch order:', error);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            fetchOrder();
+        }
+    }, [orderNumber]);
+
+    if (loading) {
+        return (
+            <div className={styles['confirmation-container']}>
+                <div className={styles['skeleton-loader']}>Loading order details...</div>
+            </div>
+        );
+    }
+
+    return (
+        <div className={styles['confirmation-container']}>
+            <div className={styles['success-icon']}>✓</div>
+            <h1 className={styles['confirmation-title']}>Order Confirmed!</h1>
+            <p className={styles['order-number']}>Order #{orderNumber}</p>
+
+            <p className={styles['confirmation-message']}>
+                Thank you for your purchase! We've sent a confirmation email to your inbox.
+            </p>
+
+            {order && (
+                <div className={styles['order-details']}>
+                    <h2 className={styles['order-section-title']}>Order Summary</h2>
+                    <div className={styles['items-list']}>
+                        {order.items.map((item) => (
+                            <div key={item.id} className={styles['item-row']}>
+                                {item.imageUrl && (
+                                    <img src={item.imageUrl} alt={item.productName} style={{ width: 40, height: 40, objectFit: "cover", marginRight: 8, borderRadius: 4 }} />
+                                )}
+                                <span className={styles['item-name']}>{item.productName} (x{item.quantity})</span>
+                                <span className={styles['item-price']}>${item.lineTotal.toFixed(2)}</span>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className={styles['total-row']}>
+                        <span>Subtotal</span>
+                        <span>${order.subtotal.toFixed(2)}</span>
+                    </div>
+                    <div className={styles['total-row']}>
+                        <span>Shipping</span>
+                        <span>${order.shippingCost.toFixed(2)}</span>
+                    </div>
+                    <div className={styles['total-row']}>
+                        <span>Tax</span>
+                        <span>${order.taxAmount.toFixed(2)}</span>
+                    </div>
+                    <div className={styles['total-row']}>
+                        <span>Total</span>
+                        <span>${order.totalAmount.toFixed(2)}</span>
+                    </div>
+
+                    <div className={styles['shipping-info']}>
+                        <h3 className={styles['shipping-info-title']}>Shipping To</h3>
+                        <p className={styles['shipping-info-text']}>
+                            <strong>Name:</strong> {order.shippingAddress.firstName} {order.shippingAddress.lastName}<br />
+                            <strong>Street Address:</strong> {order.shippingAddress.addressLine1}<br />
+                            {order.shippingAddress.addressLine2 && <><strong>Unit/Apartment:</strong> {order.shippingAddress.addressLine2}<br /></>}
+                            <strong>City:</strong> {order.shippingAddress.city}<br />
+                            <strong>State:</strong> {order.shippingAddress.state}<br />
+                            <strong>Postal Code:</strong> {order.shippingAddress.postalCode}<br />
+                            <strong>Country:</strong> {order.shippingAddress.country}<br />
+                            {order.shippingAddress.phone && <><strong>Phone:</strong> {order.shippingAddress.phone}</>}
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            <div className={styles['action-buttons']}>
+                <Link href="/shop" className={styles['btn-primary']}>Continue Shopping</Link>
+                <Link href="/account/orders" className={styles['btn-secondary']}>View Your Orders</Link>
+            </div>
+        </div>
+    );
+}

@@ -1,0 +1,140 @@
+import http from 'k6/http';
+import { check, group, sleep } from 'k6';
+import { Trend, Rate } from 'k6/metrics';
+
+// Custom metrics to track breakpoint
+const breakpointReached = new Rate('breakpoint_5s_crossed');
+
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+const AUTH_ENABLED = __ENV.APP_AUTH_ENABLED !== 'false';
+
+// Global options for extreme ramp up
+export const options = {
+    stages: [
+        { duration: '1m', target: 100 },   // Warm up
+        { duration: '2m', target: 500 },
+        { duration: '2m', target: 1000 },
+        { duration: '2m', target: 2000 },
+        { duration: '3m', target: 3500 },
+        { duration: '3m', target: 5000 },  // Extreme push
+        { duration: '2m', target: 0 },     // Cool down
+    ],
+    thresholds: {
+        'http_req_duration': ['p(95)<5000'], // Threshold for 5s breakpoint
+    },
+    summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
+};
+
+export default function () {
+    // Generate a unique user for registration pressure (even if auth is bypassed at filter, we test the logic)
+    const uniqueId = `user_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+    const email = `${uniqueId}@example.com`;
+    const password = "Password123!";
+    
+    let userToken = null;
+
+    if (AUTH_ENABLED) {
+        group('Auth Flow Pressure', () => {
+            // 1. Registration
+            let regRes = http.post(`${BASE_URL}/api/auth/register`, JSON.stringify({
+                email: email,
+                password: password,
+                fullName: "Load Test User",
+                recaptchaToken: "mock-token",
+                recaptchaVersion: "v3"
+            }), { headers: { 'Content-Type': 'application/json' } });
+            
+            check(regRes, { 'registration 200': (r) => r.status === 200 });
+
+            // 2. Login
+            let loginRes = http.post(`${BASE_URL}/api/auth/login`, JSON.stringify({
+                email: email,
+                password: password
+            }), { headers: { 'Content-Type': 'application/json' } });
+            
+            if (loginRes.status === 200) {
+                const cookies = loginRes.cookies['access_token'];
+                if (cookies && cookies.length > 0) {
+                    userToken = cookies[0].value;
+                }
+            }
+            check(loginRes, { 'login 200': (r) => r.status === 200 });
+            sleep(0.1);
+        });
+    }
+
+    const headers = userToken ? {
+        'Cookie': `access_token=${userToken}`,
+        'Content-Type': 'application/json'
+    } : { 'Content-Type': 'application/json' };
+
+    group('Product Discovery', () => {
+        // Search & Listing
+        let res = http.get(`${BASE_URL}/api/products?page=${Math.floor(Math.random() * 5)}&size=20`);
+        check(res, { 'list 200': (r) => r.status === 200 });
+        
+        // Random Product detail
+        const prodId = Math.floor(Math.random() * 100) + 1;
+        res = http.get(`${BASE_URL}/api/products/${prodId}`);
+        check(res, { 'detail 200': (r) => r.status === 200 });
+
+        // Recommendations
+        res = http.get(`${BASE_URL}/api/recommendations/trending`);
+        check(res, { 'trending 200': (r) => r.status === 200 });
+
+        sleep(Math.random() * 0.5 + 0.1);
+    });
+
+    group('Transaction Simulation', () => {
+        // Cart operations
+        let res = http.post(`${BASE_URL}/api/cart/items`, JSON.stringify({
+            productId: Math.floor(Math.random() * 10) + 1,
+            quantity: 1
+        }), { headers: headers });
+        check(res, { 'cart add non-500': (r) => r.status < 500 });
+
+        // Checkout initiation
+        res = http.post(`${BASE_URL}/api/orders/checkout`, JSON.stringify({
+            items: [{ productId: 1, quantity: 1 }],
+            shippingAddressId: 1
+        }), { headers: headers });
+        check(res, { 'checkout non-500': (r) => r.status < 500 });
+
+        sleep(0.2);
+    });
+
+    if (userToken && AUTH_ENABLED) {
+        group('Session Cleanup', () => {
+            http.post(`${BASE_URL}/api/auth/logout`, null, { headers: headers });
+        });
+    }
+
+    // Track 5s breakpoint
+    const duration = http.expectedStatuses({min: 200, max: 599}).duration;
+    breakpointReached.add(duration > 5000);
+}
+
+export function handleSummary(data) {
+    const p95 = data.metrics.http_req_duration.values['p(95)'];
+    const rps = data.metrics.http_reqs.values.rate;
+    const failRate = data.metrics.http_req_failed.values.rate;
+    
+    let summary = '\n';
+    summary += '╔══════════════════════════════════════════════════════════════╗\n';
+    summary += '║               ULTIMATE SYSTEM LOAD TEST REPORT               ║\n';
+    summary += '╚══════════════════════════════════════════════════════════════╝\n\n';
+    summary += `> BREAKPOINT TARGET: 5000ms (5s)\n`;
+    summary += `> CURRENT p(95): ${p95.toFixed(2)} ms\n`;
+    summary += `> THROUGHPUT: ${rps.toFixed(2)} req/s\n`;
+    summary += `> FAILURE RATE: ${(failRate * 100).toFixed(2)}%\n\n`;
+    
+    if (p95 > 5000) {
+        summary += '!!! ALERT: 5s BREAKPOINT CROSSED !!!\n';
+    } else {
+        summary += 'INFO: System remained within 5s performance envelope.\n';
+    }
+    
+    return {
+        'stdout': summary
+    };
+}

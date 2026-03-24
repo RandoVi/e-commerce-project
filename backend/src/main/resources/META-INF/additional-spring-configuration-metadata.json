@@ -1,0 +1,52 @@
+{"properties": [
+  {
+    "name": "recaptcha.v2.secret",
+    "type": "java.lang.String",
+    "description": "Codes"
+  },
+  {
+    "name": "recaptcha.v3.secret",
+    "type": "java.lang.String",
+    "description": "Codes"
+  },
+  {
+    "name": "token-secret",
+    "type": "java.lang.String",
+    "description": "token"
+  },
+  {
+    "name": "google.redirect-uri",
+    "type": "java.lang.String",
+    "description": "Redirect uri"
+  },
+  {
+    "name": "google.client-id",
+    "type": "java.lang.String",
+    "description": "google client id"
+  },
+  {
+    "name": "token.access.expiry-seconds",
+    "type": "java.lang.String",
+    "description": "access token expiration time in seconds"
+  },
+  {
+    "name": "token.refresh.expiry-seconds",
+    "type": "java.lang.String",
+    "description": "refresh token expiration time in seconds"
+  },
+  {
+    "name": "token.temp.expiry-seconds",
+    "type": "java.lang.String",
+    "description": "Temporary token expiration in seconds'"
+  },
+  {
+    "name": "mailpit.smtp.host",
+    "type": "java.lang.String",
+    "description": "Mailpit SMTP host for internal email testing"
+  },
+  {
+    "name": "mailpit.smtp.port",
+    "type": "java.lang.String",
+    "description": "Mailpit SMTP port for internal email testing"
+  }
+]}

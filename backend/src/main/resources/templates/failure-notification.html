@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Failed</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            line-height: 1.6;
+            color: #1f2937;
+            background: linear-gradient(135deg, #f7f5f0 0%, #e8f5e8 100%);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(45, 106, 45, 0.15);
+            overflow: hidden;
+            border: 1px solid #e0e7e0;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #8b5a3c 0%, #a0714d 50%, #b8855d 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header::before {
+            content: "";
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 40px;
+            opacity: 0.2;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.95;
+        }
+
+        .content {
+            padding: 40px 30px;
+        }
+
+        .greeting {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a4d1a;
+            margin-bottom: 20px;
+        }
+
+        .message {
+            color: #374151;
+            margin-bottom: 25px;
+            line-height: 1.8;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1a4d1a;
+            margin: 25px 0 15px 0;
+            border-bottom: 2px solid #e5e7eb;
+            padding-bottom: 10px;
+        }
+
+        .order-details {
+            margin: 20px 0;
+            padding: 15px;
+            background: #fef3c7;
+            border-left: 4px solid #a16207;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background: linear-gradient(135deg, #f7f5f0 0%, #f0fdf4 100%);
+            font-weight: 700;
+            color: #1a4d1a;
+        }
+
+        .info-box {
+            background: #f0f9ff;
+            border-left: 4px solid #0369a1;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 6px;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .footer {
+            background: linear-gradient(135deg, #f7f5f0 0%, #f0fdf4 100%);
+            text-align: center;
+            color: #6b7280;
+            font-size: 12px;
+            padding: 25px 30px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .footer-logo {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Payment Failed</h1>
+            <p>Order #<span th:text="${orderNumber}"></span></p>
+        </div>
+        
+        <div class="content">
+            <div class="greeting">
+                Hi <span th:text="${firstName}"></span>!</div>
+            
+            <div class="message">
+                <p>Unfortunately, your payment has failed. Below are the details of your failed order.</p>
+            </div>
+
+            <div class="section-title">Failure Details</div>
+            <div class="order-details">
+                <p><strong>Order Number:</strong> <span th:text="${orderNumber}"></span></p>
+                <p><strong>Total Amount:</strong> $<span th:text="${totalAmount}"></span></p>
+                <p><strong>Status:</strong> <span style="font-weight: 700;" th:text="${status}"></span></p>
+                <p><strong>Failure Date:</strong> <span th:text="${createdAt}"></span></p>
+            </div>
+
+            <div class="section-title">Failed Items</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Product</th>
+                        <th style="text-align: center;">Qty</th>
+                        <th style="text-align: right;">Price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="item : ${items}">
+                        <td th:text="${item.productName}"></td>
+                        <td style="text-align: center;" th:text="${item.quantity}"></td>
+                        <td style="text-align: right;">$<span th:text="${item.price}"></span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div th:if="${customerNotes}" class="section-title">Customer Notes</div>
+            <div th:if="${customerNotes}" class="order-details" style="background: #fef3c7; border-left: 4px solid #a16207; color: #92400e;">
+                <p><span th:text="${customerNotes}"></span></p>
+            </div>
+
+            <div class="info-box">
+                <strong>💡 What You Should Know:</strong>
+                <ul style="margin-top: 8px; padding-left: 20px;">
+                    <li style="margin: 5px 0;">If payment was already processed, a refund will be issued within 3-5 business days</li>
+                    <li style="margin: 5px 0;">If items already shipped, you can refuse delivery or contact support</li>
+                    <li style="margin: 5px 0;">Changes to this cancellation request require contacting our support team</li>
+                </ul>
+            </div>
+
+            <div class="message">
+                <p>We'd love to know why you cancelled. Your feedback helps us improve! Please reach out to support@outdoor-adventure-store.com</p>
+                <p><strong>Want to explore other gear?</strong> Check out our latest camping and hiking equipment!</p>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>&copy; 2026 Outdoor Adventure Store. All rights reserved.</p>
+        </div>
+    </div>
+</body>
+
+</html>

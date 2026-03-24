@@ -1,0 +1,14 @@
+{
+  "name": "dot-com-retail",
+  "version": "0.1.0",
+  "scripts": {
+    "backend": "docker-compose up backend postgres rabbitmq redis mailpit -d",
+    "frontend": "cd frontend && pnpm dev",
+    "dev": "docker-compose up backend postgres rabbitmq redis mailpit -d && cd frontend && pnpm dev",
+    "setup": "bash scripts/local-dev-setup.sh",
+    "stop": "docker-compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

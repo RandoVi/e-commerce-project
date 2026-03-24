@@ -1,0 +1,72 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+/load-tests/results
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+/frontend/.pnpm-store
+# Ignore environment configuration files at all levels
+.env
+.env.local
+.env.production
+.env.development
+
+# --- Ignore node/npm things in frontend ---
+frontend/node_modules/
+frontend/.next/
+frontend/.env
+frontend/.env.local
+frontend/.env.production
+frontend/.env.development
+frontend/package-lock.json # (optional, you may want to keep this for dependency locking)
+frontend/yarn.lock         # (optional)
+frontend/dist/
+
+# --- Ignore Java/Maven/Gradle things in backend ---
+backend/target/
+backend/build/
+backend/.classpath
+backend/.project
+backend/.settings/
+backend/.env
+backend/.env.local
+
+# --- Ignore IDE configs ---
+.vscode/
+.idea/
+*.iml
+
+# --- Optional: log files, temp files, etc ---
+*.log
+*.tmp
+
+/target/
+
+.mvn/
+.github/
+eslint.config.mjs
+jest.config.js
+jest.setup.js
+mvnw
+mvnw.cmd
+

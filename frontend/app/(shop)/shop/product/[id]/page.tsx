@@ -1,0 +1,329 @@
+"use client"
+
+import { useEffect, useState, use } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import fetchProductDataById from "../../../../services/productService";
+import { addToCart } from "../../../../services/cartService";
+import { FetchProductDTO } from "../../../../types/types";
+import ReviewList from "../../../../components/review/ReviewList";
+import ProductRecommendations from "../../../../components/ProductRecommendations/ProductRecommendations";
+import { ProductDetailSkeleton } from "../../../../components/SkeletonLoader/SkeletonLoader";
+import styles from "./ProductDetail.module.css";
+import { useContext } from "react";
+import { UserContext } from "../../../../components/MainLayoutStructure/UserContext";
+
+// Helper to get primary image or first image from the images array
+function getPrimaryImage(product: FetchProductDTO): string | null {
+  if (!product.images || product.images.length === 0) return null;
+  const primary = product.images.find(img => img.isPrimary);
+  return primary ? primary.imageUrl : product.images[0].imageUrl;
+}
+
+// Helper to render star rating
+function renderStars(rating: number): string {
+  const fullStars = Math.floor(rating);
+  const hasHalfStar = rating % 1 >= 0.5;
+  let stars = "★".repeat(fullStars);
+  if (hasHalfStar) stars += "½";
+  stars += "☆".repeat(5 - fullStars - (hasHalfStar ? 1 : 0));
+  return stars;
+}
+
+// Helper to format numbers to max 2 decimal places
+function formatNumber(num: number): string {
+  return Number(num.toFixed(2)).toString();
+}
+
+
+export default function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const user = useContext(UserContext);
+  const [product, setProduct] = useState<FetchProductDTO | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [addingToCart, setAddingToCart] = useState(false);
+  const [cartMessage, setCartMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProduct() {
+      setLoading(true);
+      setError("");
+      try {
+        const idAsNumber = Number(id);
+        if (isNaN(idAsNumber) || idAsNumber <= 0) {
+          setError("Product ID is not valid.");
+          setLoading(false);
+          return;
+        }
+        const data = await fetchProductDataById(idAsNumber);
+        if (isMounted) {
+          setProduct(data);
+          if (data) {
+            setSelectedImage(getPrimaryImage(data));
+          }
+        }
+      } catch (err) {
+        if (isMounted) setError(err instanceof Error ? err.message : "Failed to fetch product");
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+
+    loadProduct();
+    return () => { isMounted = false };
+  }, [id]);
+
+  const handleAddToCart = async () => {
+    if (!product || product.inStock === false) return;
+
+    setAddingToCart(true);
+    setCartMessage(null);
+
+    try {
+      await addToCart(product.id, quantity);
+      setCartMessage({ type: 'success', text: `Added ${quantity} item(s) to cart!` });
+      setQuantity(1); // Reset quantity after adding
+
+      // Clear success message after 3 seconds
+      setTimeout(() => setCartMessage(null), 3000);
+    } catch (err) {
+      setCartMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to add to cart'
+      });
+    } finally {
+      setAddingToCart(false);
+    }
+  };
+
+  if (loading) {
+    return <ProductDetailSkeleton />;
+  }
+
+  if (error) {
+    return (
+      <div className={styles.errorContainer}>
+        <h2>Error</h2>
+        <p>{error}</p>
+        <Link href="/shop" className={styles.backLink}>← Back to Shop</Link>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className={styles.errorContainer}>
+        <h2>Product Not Found</h2>
+        <p>The product you&apos;re looking for doesn&apos;t exist.</p>
+        <Link href="/shop" className={styles.backLink}>← Back to Shop</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.container}>
+      {/* Breadcrumb */}
+      <nav className={styles.breadcrumb}>
+        <Link href="/shop">Shop</Link>
+        <span className={styles.separator}>/</span>
+        {product.categoryName && (
+          <>
+            <Link href={`/shop/${encodeURIComponent(product.categoryName.toLowerCase())}`}>{product.categoryName}</Link>
+            <span className={styles.separator}>/</span>
+          </>
+        )}
+        <span className={styles.current}>{product.name}</span>
+      </nav>
+
+      <div className={styles.productLayout}>
+        {/* Image Gallery */}
+        <div className={styles.imageSection}>
+          <div className={styles.mainImage}>
+            {selectedImage ? (
+              <Image
+                src={selectedImage}
+                alt={product.name}
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
+                className={styles.image}
+                priority
+              />
+            ) : (
+              <div className={styles.noImage}>No Image Available</div>
+            )}
+          </div>
+
+          {/* Thumbnail Gallery */}
+          {product.images && product.images.length > 1 && (
+            <div className={styles.thumbnails}>
+              {product.images.map((img) => (
+                <button
+                  key={img.id}
+                  className={`${styles.thumbnail} ${selectedImage === img.imageUrl ? styles.thumbnailActive : ''}`}
+                  onClick={() => setSelectedImage(img.imageUrl)}
+                >
+                  <Image
+                    src={img.imageUrl}
+                    alt={`${product.name} thumbnail`}
+                    fill
+                    sizes="80px"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Product Info */}
+        <div className={styles.infoSection}>
+          {product.brandName && (
+            <span className={styles.brand}>{product.brandName}</span>
+          )}
+
+          <h1 className={styles.name}>{product.name}</h1>
+
+          {product.rating !== undefined && (
+            <div className={styles.rating}>
+              <span className={styles.stars}>{renderStars(product.rating)}</span>
+              <span className={styles.ratingValue}>{product.rating.toFixed(1)}</span>
+              {product.reviewCount !== undefined && product.reviewCount > 0 && (
+                <span className={styles.reviewCount}>({product.reviewCount} reviews)</span>
+              )}
+            </div>
+          )}
+
+          <div className={styles.priceSection}>
+            <span className={styles.price}>${product.price?.toFixed(2)}</span>
+            {product.inStock !== false && (
+              <span className={styles.stockBadge}>In Stock</span>
+            )}
+            {product.inStock === false && (
+              <span className={styles.outOfStockBadge}>Out of Stock</span>
+            )}
+          </div>
+
+          {product.description && (
+            <div className={styles.description}>
+              <h3>Description</h3>
+              <p>{product.description}</p>
+            </div>
+          )}
+
+          <div className={styles.meta}>
+            {product.categoryName && (
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Category:</span>
+                <span className={styles.metaValue}>{product.categoryName}</span>
+              </div>
+            )}
+            {product.productTypeNames && product.productTypeNames.length > 0 && (
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>Types:</span>
+                <span className={styles.metaValue}>{product.productTypeNames.join(', ')}</span>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.addToCart}>
+            <div className={styles.quantitySelector}>
+              <button
+                className={styles.quantityBtn}
+                onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                disabled={product.inStock === false}
+              >
+                −
+              </button>
+              <span className={styles.quantity}>{quantity}</span>
+              <button
+                className={styles.quantityBtn}
+                onClick={() => setQuantity(quantity + 1)}
+                disabled={product.inStock === false}
+              >
+                +
+              </button>
+            </div>
+            <button
+              className={styles.addToCartBtn}
+              onClick={handleAddToCart}
+              disabled={product.inStock === false || addingToCart}
+            >
+              {product.inStock === false ? 'Out of Stock' : 'Add to Cart'}
+            </button>
+            {cartMessage && (
+              <div className={`${styles.cartMessage} ${styles[cartMessage.type]}`}>
+                {cartMessage.text}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Product Specifications - Weight & Dimensions */}
+      {(product.weight || product.dimensions) && (
+        <div className={styles.specifications}>
+          <h2 className={styles.specsTitle}>Product Specifications</h2>
+          <div className={styles.specsGrid}>
+            {product.weight && (
+              <div className={styles.specCard}>
+                <h3 className={styles.specCardTitle}>
+                  <span className={styles.specIcon}>⚖️</span>
+                  Weight
+                </h3>
+                <div className={styles.specDetails}>
+                  <div className={styles.specRow}>
+                    <span>Metric:</span>
+                    <span>{formatNumber(product.weight.grams)}g / {formatNumber(product.weight.kilograms)}kg</span>
+                  </div>
+                  <div className={styles.specRow}>
+                    <span>Imperial:</span>
+                    <span>{formatNumber(product.weight.pounds)}lb / {formatNumber(product.weight.ounces)}oz</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {product.dimensions && (
+              <div className={styles.specCard}>
+                <h3 className={styles.specCardTitle}>
+                  <span className={styles.specIcon}>📐</span>
+                  Dimensions
+                </h3>
+                <div className={styles.specDetails}>
+                  <div className={styles.specRow}>
+                    <span>Millimeters:</span>
+                    <span>{formatNumber(product.dimensions.lengthMm)} × {formatNumber(product.dimensions.widthMm)} × {formatNumber(product.dimensions.heightMm)} mm</span>
+                  </div>
+                  <div className={styles.specRow}>
+                    <span>Centimeters:</span>
+                    <span>{formatNumber(product.dimensions.lengthCm)} × {formatNumber(product.dimensions.widthCm)} × {formatNumber(product.dimensions.heightCm)} cm</span>
+                  </div>
+                  <div className={styles.specRow}>
+                    <span>Inches:</span>
+                    <span>{formatNumber(product.dimensions.lengthInches)} × {formatNumber(product.dimensions.widthInches)} × {formatNumber(product.dimensions.heightInches)} in</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Related Products */}
+      <ProductRecommendations
+        type="PRODUCT"
+        productId={product.id}
+        limit={6}
+        title="Similar Products"
+        showReason={true}
+      />
+
+      {/* Product Reviews */}
+      <ReviewList productId={product.id} user={user} />
+    </div>
+  );
+}

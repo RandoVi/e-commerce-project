@@ -1,0 +1,104 @@
+.carousel-section {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1rem;
+    overflow: hidden;
+}
+
+.carousel-container {
+    position: relative;
+    overflow: hidden;
+}
+
+.carousel {
+    display: flex;
+    transition: transform 0.6s cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+.offer-card {
+    min-width: 100%;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    padding: 2rem 1.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.offer-card img {
+    width: 80px;
+    margin-bottom: 1rem;
+}
+
+.offer-card h2 {
+    font-size: 1.3rem;
+    margin-bottom: 0.7rem;
+    color: #1f2937;
+}
+
+.offer-card p {
+    color: #374151;
+}
+
+.carousel-dots {
+    text-align: center;
+    margin-top: 1rem;
+}
+
+.arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.5rem;
+    background: rgba(255, 255, 255, 0.95);
+    color: #1a4d1a;
+    border: none;
+    border-radius: 50%;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2;
+    opacity: 0.9;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.arrow:hover {
+    background: #fff;
+    color: #2d6a2d;
+    opacity: 1;
+    transform: translateY(-50%) scale(1.05);
+}
+
+.arrow:focus-visible {
+    outline: 3px solid #2d6a2d;
+    outline-offset: 2px;
+}
+
+.arrow-left {
+    left: 10px;
+}
+
+.arrow-right {
+    right: 10px;
+}
+
+@media (max-width: 650px) {
+    .carousel-section {
+        max-width: 100%;
+        padding: 0;
+    }
+
+    .arrow {
+        font-size: 1.25rem;
+        width: 36px;
+        height: 36px;
+    }
+}

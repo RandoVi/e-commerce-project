@@ -1,0 +1,371 @@
+/* Styles for loading state migrated from inline className */
+.loading {
+  padding: 2rem;
+}
+/* Styles migrated from JSX <style> block in admin/users/page.tsx */
+.container {
+  padding: 2rem;
+}
+.heading {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.userTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 2rem;
+}
+.tableHeader {
+  background: #f5f5f5;
+  font-weight: 600;
+}
+.tableRow {
+  border-bottom: 1px solid #e0e0e0;
+}
+.tableCell {
+  padding: 1rem;
+}
+.actionButton {
+  background: #667eea;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+}
+.actionButton:hover {
+  background: #764ba2;
+}
+/* Header Navigation */
+.headerNav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #eee;
+}
+
+.headerContent h1 {
+  margin: 0;
+}
+
+.breadcrumb {
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.breadcrumbLink {
+  color: #007bff;
+  text-decoration: none;
+  margin-right: 0.5rem;
+}
+
+.breadcrumbLink:hover {
+  text-decoration: underline;
+}
+
+.breadcrumbCurrent {
+  color: #666;
+}
+
+.backButton {
+  padding: 0.75rem 1.5rem;
+  background-color: #f5f5f5;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  color: #333;
+  text-decoration: none;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.backButton:hover {
+  background-color: #efefef;
+  border-color: #ccc;
+}
+
+/* Admin Tier Info Box */
+.infoBox {
+  background-color: #e8f4f8;
+  border: 1px solid #b3e0ea;
+  border-radius: 4px;
+  padding: 1rem;
+  margin-bottom: 2rem;
+  font-size: 0.9rem;
+}
+
+.infoBox ul {
+  margin: 0.5rem 0 0 1.5rem;
+  padding-left: 0;
+}
+
+.infoBox li {
+  margin-bottom: 0.25rem;
+}
+
+.infoBox strong {
+  font-weight: 600;
+}
+
+/* Roles Display */
+.roles {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.roleBadge {
+  background: #e0e0e0;
+  color: #333;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+/* Status Badges */
+.statusBadge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.active {
+  background-color: #28a745;
+  color: white;
+}
+
+.disabled {
+  background-color: #dc3545;
+  color: white;
+}
+
+/* Admin Tier Badge */
+.tierBadge {
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+}
+
+/* Setup Status Indicators */
+.setupRequired {
+  background-color: #ffc107;
+  color: #000;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+.setupComplete {
+  background-color: #28a745;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+}
+
+/* Action Buttons */
+.btnToggle {
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  background: white;
+  color: #333;
+}
+
+.btnToggle:hover {
+  background: #f5f5f5;
+  border-color: #999;
+}
+
+.enable {
+  border-color: #28a745;
+  color: #28a745;
+}
+
+.enable:hover {
+  background-color: #f0f8f5;
+}
+
+.disable {
+  border-color: #dc3545;
+  color: #dc3545;
+}
+
+.disable:hover {
+  background-color: #fff5f5;
+}
+
+.btnRole {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+  color: white;
+}
+
+.btnRole:hover {
+  opacity: 0.9;
+}
+
+/* Audit Logs Section */
+.auditSection {
+  margin-top: 3rem;
+}
+
+.auditHeading {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.auditGrid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+}
+
+.auditCard {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1.5rem;
+  background-color: #f9f9f9;
+}
+
+.auditCardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auditCardHeader:hover {
+  opacity: 0.8;
+}
+
+.auditCardTitle {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.auditToggleIcon {
+  font-size: 1.2rem;
+  transition: transform 0.2s ease;
+}
+
+.auditEmptyState {
+  font-size: 0.95rem;
+  color: #666;
+}
+
+/* Action Buttons Style */
+.actionButtons {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btnPromote {
+  background-color: #28a745;
+  color: white;
+}
+
+.btnPromote:hover {
+  background-color: #218838;
+}
+
+.btnDemote {
+  background-color: #ffc107;
+  color: #000;
+}
+
+.btnDemote:hover {
+  background-color: #e0a800;
+}
+
+/* Tier-Specific Badge Colors */
+.tierBadgeSuperAdmin {
+  background-color: #dc3545;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+  display: inline-block;
+}
+
+.tierBadgeAdmin {
+  background-color: #007bff;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+  display: inline-block;
+}
+
+.tierBadgeUser {
+  background-color: #6c757d;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  margin-right: 0.5rem;
+  display: inline-block;
+}
+/* 2FA Status Badges */
+.twoFAEnabled {
+  background-color: #28a745;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: inline-block;
+}
+
+.twoFAPending {
+  background-color: #ffc107;
+  color: #000;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: inline-block;
+}
+
+.twoFADisabled {
+  background-color: #dc3545;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  display: inline-block;
+}
+
+/* Disabled Button State */
+.btnDisabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btnDisabled:hover {
+  opacity: 0.5;
+  background-color: #28a745;
+}

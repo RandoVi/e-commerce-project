@@ -1,0 +1,9 @@
+name,description,price,quantity,sku,category_id,brand
+Valid Product,This is a valid product,49.99,50,VALID-001,1,TestBrand
+,Missing product name,29.99,75,INVALID-001,1,
+Negative Price Product,This product has negative price,-29.99,50,INVALID-002,1,TestBrand
+Too Many Decimals Product,Price has too many decimal places,29.999,100,INVALID-003,1,TestBrand
+Negative Quantity Product,This product has negative quantity,49.99,-50,INVALID-004,1,TestBrand
+Missing SKU Product,This product is missing SKU,59.99,100,,1,TestBrand
+Invalid Category ID Product,This product has invalid category ID,39.99,75,INVALID-005,-1,TestBrand
+Product With Brand Auto Create,This product will auto-create brand,99.99,25,VALID-002,2,NewBrandToCreate

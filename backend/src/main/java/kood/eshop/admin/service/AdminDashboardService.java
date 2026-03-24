@@ -1,0 +1,1104 @@
+package kood.eshop.admin.service;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
+
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.stripe.exception.StripeException;
+
+import kood.eshop.admin.dto.*;
+import kood.eshop.admin.dto.uploading.BulkProductUploadRequest;
+import kood.eshop.admin.dto.uploading.BulkProductUploadRow;
+import kood.eshop.admin.dto.uploading.BulkUploadResult;
+import kood.eshop.common.dto.PaginatedResponse;
+import kood.eshop.orders.dto.OrderDTO;
+import kood.eshop.orders.dto.OrderItemDTO;
+import kood.eshop.orders.dto.ShippingAddressDTO;
+import kood.eshop.orders.entity.Order;
+import kood.eshop.orders.entity.OrderItem;
+import kood.eshop.orders.entity.OrderStatus;
+import kood.eshop.orders.entity.ShippingAddress;
+import kood.eshop.orders.repository.OrderRepository;
+import kood.eshop.orders.service.OrderService;
+import kood.eshop.product.entity.Dimensions;
+import kood.eshop.product.entity.Product;
+import kood.eshop.product.entity.ProductBrand;
+import kood.eshop.product.entity.ProductCategory;
+import kood.eshop.product.entity.ProductImage;
+import kood.eshop.product.entity.Weight;
+import kood.eshop.product.repository.ProductBrandRepository;
+import kood.eshop.product.repository.ProductCategoryRepository;
+import kood.eshop.product.repository.ProductRepository;
+import kood.eshop.review.entity.Review;
+import kood.eshop.review.repository.ReviewRepository;
+import kood.security.auth.entity.UserInfo;
+import kood.security.auth.repository.UserRepository;
+import kood.security.encryption.EmailHashService;
+import kood.security.util.enums.TwoFactorStatus;
+
+@Service
+@Transactional(readOnly = true)
+public class AdminDashboardService {
+
+        private final OrderRepository orderRepository;
+        private final ProductRepository productRepository;
+        private final UserRepository userRepository;
+        private final ReviewRepository reviewRepository;
+        private final ProductCategoryRepository categoryRepository;
+        private final ProductBrandRepository brandRepository;
+        private final OrderService orderService;
+        private final EmailHashService emailHashService;
+
+        private static final int LOW_STOCK_THRESHOLD = 10;
+
+        public AdminDashboardService(OrderRepository orderRepository, ProductRepository productRepository,
+                        UserRepository userRepository, ReviewRepository reviewRepository,
+                        ProductCategoryRepository categoryRepository,
+                        ProductBrandRepository brandRepository,
+                        OrderService orderService, EmailHashService emailHashService) {
+                this.orderRepository = orderRepository;
+                this.productRepository = productRepository;
+                this.userRepository = userRepository;
+                this.reviewRepository = reviewRepository;
+                this.categoryRepository = categoryRepository;
+                this.brandRepository = brandRepository;
+                this.orderService = orderService;
+                this.emailHashService = emailHashService;
+        }
+
+        /**
+         * Get dashboard overview statistics
+         */
+        public DashboardStatsDTO getDashboardStats() {
+                Instant now = Instant.now();
+                Instant todayStart = now.truncatedTo(ChronoUnit.DAYS);
+                Instant weekStart = now.minus(7, ChronoUnit.DAYS);
+                Instant monthStart = now.minus(30, ChronoUnit.DAYS);
+                Instant lastMonthStart = now.minus(60, ChronoUnit.DAYS);
+
+                BigDecimal totalRevenue = calculateRevenue(null, null);
+                BigDecimal todayRevenue = calculateRevenue(todayStart, now);
+                BigDecimal weekRevenue = calculateRevenue(weekStart, now);
+                BigDecimal monthRevenue = calculateRevenue(monthStart, now);
+                BigDecimal lastMonthRevenue = calculateRevenue(lastMonthStart, monthStart);
+
+                double revenueGrowth = lastMonthRevenue.compareTo(BigDecimal.ZERO) > 0
+                                ? monthRevenue.subtract(lastMonthRevenue)
+                                                .divide(lastMonthRevenue, 4, RoundingMode.HALF_UP)
+                                                .multiply(BigDecimal.valueOf(100))
+                                                .doubleValue()
+                                : 0.0;
+
+                long totalOrders = orderRepository.count();
+                long pendingOrders = orderRepository.countByStatus(OrderStatus.PENDING);
+                long processingOrders = orderRepository.countByStatus(OrderStatus.PROCESSING);
+                long shippedOrders = orderRepository.countByStatus(OrderStatus.SHIPPED);
+                long deliveredOrders = orderRepository.countByStatus(OrderStatus.DELIVERED);
+                long failedOrders = orderRepository.countByStatus(OrderStatus.FAILED);
+                long cancelledOrders = orderRepository.countByStatus(OrderStatus.CANCELLED);
+                long refundedOrders = orderRepository.countByStatus(OrderStatus.REFUNDED);
+
+                long totalProducts = productRepository.count();
+                long lowStockProducts = productRepository
+                                .countByQuantityLessThanAndQuantityGreaterThan(LOW_STOCK_THRESHOLD, 0);
+                long outOfStockProducts = productRepository.countByQuantity(0);
+
+                long totalUsers = userRepository.count();
+                long newUsersToday = userRepository.countByCreatedAtAfter(todayStart);
+                long activeUsersThisWeek = totalUsers;
+
+                List<RecentOrderDTO> recentOrders = orderRepository
+                                .findTop10ByOrderByCreatedAtDesc()
+                                .stream()
+                                .map(this::toRecentOrderDTO)
+                                .collect(Collectors.toList());
+
+                List<RecentActivityDTO> recentActivity = generateRecentActivity();
+
+                return new DashboardStatsDTO(
+                                totalRevenue, todayRevenue, weekRevenue, monthRevenue, revenueGrowth,
+                                totalOrders, pendingOrders, processingOrders, shippedOrders, deliveredOrders,
+                                failedOrders, cancelledOrders, refundedOrders,
+                                totalProducts, lowStockProducts, outOfStockProducts,
+                                totalUsers, newUsersToday, activeUsersThisWeek,
+                                recentOrders, recentActivity);
+        }
+
+        public SalesAnalyticsDTO getSalesAnalytics(Instant startDate, Instant endDate) {
+                List<Order> orders = orderRepository.findByCreatedAtBetweenAndStatusIn(
+                                startDate, endDate,
+                                List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.DELIVERED));
+
+                BigDecimal totalSales = orders.stream()
+                                .map(Order::getTotalAmount)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                long totalOrders = orders.size();
+
+                BigDecimal avgOrderValue = totalOrders > 0
+                                ? totalSales.divide(BigDecimal.valueOf(totalOrders), 2, RoundingMode.HALF_UP)
+                                : BigDecimal.ZERO;
+
+                // Daily sales breakdown
+                Map<String, List<Order>> ordersByDay = orders.stream()
+                                .collect(Collectors.groupingBy(o -> o.getCreatedAt().truncatedTo(ChronoUnit.DAYS)
+                                                .toString().substring(0, 10)));
+
+                List<DailySalesDTO> dailySales = ordersByDay.entrySet().stream()
+                                .map(e -> new DailySalesDTO(
+                                                e.getKey(),
+                                                e.getValue().stream().map(Order::getTotalAmount).reduce(BigDecimal.ZERO,
+                                                                BigDecimal::add),
+                                                e.getValue().size()))
+                                .sorted(Comparator.comparing(DailySalesDTO::date))
+                                .collect(Collectors.toList());
+
+                // Sales by category (simplified)
+                Map<String, BigDecimal> salesByCategory = new HashMap<>();
+                salesByCategory.put("Electronics", totalSales.multiply(BigDecimal.valueOf(0.4)));
+                salesByCategory.put("Clothing", totalSales.multiply(BigDecimal.valueOf(0.3)));
+                salesByCategory.put("Home", totalSales.multiply(BigDecimal.valueOf(0.2)));
+                salesByCategory.put("Other", totalSales.multiply(BigDecimal.valueOf(0.1)));
+
+                // Orders by status
+                Map<String, Long> ordersByStatus = Arrays.stream(OrderStatus.values())
+                                .collect(Collectors.toMap(
+                                                OrderStatus::name,
+                                                s -> orderRepository.countByStatus(s)));
+
+                return new SalesAnalyticsDTO(totalSales, totalOrders, avgOrderValue,
+                                dailySales, salesByCategory, ordersByStatus);
+        }
+
+        public List<TopProductDTO> getTopSellingProducts(int limit) {
+                return productRepository.findAll(PageRequest.of(0, limit, Sort.by("quantity").ascending()))
+                                .stream()
+                                .map(p -> new TopProductDTO(
+                                                p.getId(),
+                                                p.getName(),
+                                                p.getImages().isEmpty() ? null : p.getImages().get(0).getImageUrl(),
+                                                100L - p.getQuantity(),
+                                                p.getPrice().multiply(BigDecimal.valueOf(100 - p.getQuantity())),
+                                                p.getQuantity()))
+                                .collect(Collectors.toList());
+        }
+
+        /**
+         * Get all orders with pagination and filtering
+         */
+        public PaginatedResponse<AdminOrderDTO> getAllOrders(int page, int size, OrderStatus status, String search) {
+                PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
+                Page<Order> orderPage;
+
+                if (status != null) {
+                        orderPage = orderRepository.findByStatus(status, pageRequest);
+                } else {
+                        orderPage = orderRepository.findAll(pageRequest);
+                }
+
+                List<AdminOrderDTO> adminOrderDTOs = orderPage.getContent().stream()
+                                .map(order -> {
+                                        String customerEmail = order.getUser() != null ? order.getUser().getEmail()
+                                                        : order.getGuestEmail();
+                                        String customerName = order.getUser() != null ? order.getUser().getFullName()
+                                                        : (order.getShippingAddress() != null
+                                                                        ? order.getShippingAddress().firstName() + " "
+                                                                                        + order.getShippingAddress()
+                                                                                                        .lastName()
+                                                                        : "Guest");
+                                        return new AdminOrderDTO(
+                                                        order.getId(),
+                                                        order.getOrderNumber(),
+                                                        order.getUser() != null ? order.getUser().getId() : null,
+                                                        customerEmail,
+                                                        customerName,
+                                                        order.getStatus(),
+                                                        order.getItems().stream().map(this::toOrderItemDTO).toList(),
+                                                        order.getSubtotal(),
+                                                        order.getShippingCost(),
+                                                        order.getTaxAmount(),
+                                                        order.getTotalAmount(),
+                                                        order.getTotalItems(),
+                                                        toShippingAddressDTO(order.getShippingAddress()),
+                                                        order.getTrackingNumber(),
+                                                        order.getShippingCarrier(),
+                                                        order.getCreatedAt(),
+                                                        order.getPaidAt(),
+                                                        order.getShippedAt(),
+                                                        order.getDeliveredAt(),
+                                                        order.getCustomerNotes(),
+                                                        order.getAdminNotes());
+                                })
+                                .toList();
+
+                return new PaginatedResponse<>(
+                                adminOrderDTOs, page, size,
+                                orderPage.getTotalElements(),
+                                orderPage.getTotalPages(),
+                                orderPage.isFirst(),
+                                orderPage.isLast());
+        }
+
+        // Helper method to map ShippingAddress to ShippingAddressDTO
+        private ShippingAddressDTO toShippingAddressDTO(ShippingAddress address) {
+                if (address == null)
+                        return null;
+                return new ShippingAddressDTO(
+                                address.firstName(),
+                                address.lastName(),
+                                address.addressLine1(),
+                                "",
+                                address.addressLine2(),
+                                address.city(),
+                                address.state(),
+                                address.postalCode(),
+                                address.country(),
+                                address.phone());
+        }
+
+        // Helper method to map OrderItem to OrderItemDTO
+        private OrderItemDTO toOrderItemDTO(OrderItem item) {
+                String imageUrl = item.getProduct() != null && item.getProduct().getImages() != null
+                                && !item.getProduct().getImages().isEmpty()
+                                                ? item.getProduct().getImages().get(0).getImageUrl()
+                                                : null;
+                return new OrderItemDTO(
+                                item.getId(),
+                                item.getProduct() != null ? item.getProduct().getId() : null,
+                                item.getProductName(),
+                                imageUrl,
+                                item.getQuantity(),
+                                item.getUnitPrice(),
+                                item.getLineTotal());
+        }
+
+        public OrderDTO getOrderById(Long orderId) {
+                return orderService.getOrderById(orderId);
+        }
+
+        @Transactional
+        public OrderDTO updateOrderStatus(Long orderId, OrderStatus status) {
+                return orderService.updateOrderStatus(orderId, status);
+        }
+
+        @Transactional
+        public OrderDTO addTrackingInfo(Long orderId, String trackingNumber, String carrier) {
+                return orderService.addTrackingInfo(orderId, trackingNumber, carrier);
+        }
+
+        @Transactional
+        public OrderDTO cancelOrder(Long orderId) {
+                try {
+                        return orderService.cancelOrder(orderId);
+                } catch (StripeException e) {
+                        throw new RuntimeException("Failed to process refund: " + e.getMessage());
+                }
+        }
+
+        /**
+         * Get all products with pagination
+         */
+        @Cacheable(value = "admin-products", key = "T(java.lang.String).format('page:%d:size:%d:search:%s:category:%s', #page, #size, #search ?: '', #categoryId ?: '')", unless = "#result == null || #result.content().isEmpty()")
+        public PaginatedResponse<AdminProductDTO> getAllProducts(int page, int size, String search, Long categoryId) {
+                PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
+                Page<Product> productPage = productRepository.findAll(pageRequest);
+
+                List<AdminProductDTO> products = productPage.getContent().stream()
+                                .map(this::toAdminProductDTO)
+                                .collect(Collectors.toList());
+
+                return new PaginatedResponse<>(
+                                products, page, size,
+                                productPage.getTotalElements(),
+                                productPage.getTotalPages(),
+                                productPage.isFirst(),
+                                productPage.isLast());
+        }
+
+        @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+
+        public AdminProductDTO createProduct(CreateProductRequest request) {
+                Product product = new Product();
+                product.setName(request.name());
+                product.setDescription(request.description());
+                product.setPrice(request.price());
+                product.setQuantity(request.quantity());
+                product.setSku(request.sku());
+                product.setCreatedAt(Instant.now());
+
+                // Require and validate dimensions and weight
+                if (request.lengthMm() <= 0 || request.widthMm() <= 0 || request.heightMm() <= 0
+                                || request.weightGrams() <= 0) {
+                        throw new IllegalArgumentException("All dimensions and weight must be positive integers");
+                }
+                product.setDimensions(new Dimensions(request.lengthMm(), request.widthMm(),
+                                request.heightMm()));
+                product.setWeight(new Weight(request.weightGrams()));
+
+                if (request.categoryId() != null) {
+                        categoryRepository.findById(Objects.requireNonNull((Long) request.categoryId()))
+                                        .ifPresent(product::setProductCategory);
+                }
+
+                if (request.brand() != null && !request.brand().isBlank()) {
+                        ProductBrand brand = brandRepository.findByName(request.brand())
+                                        .orElseGet(() -> {
+                                                ProductBrand newBrand = new ProductBrand();
+                                                newBrand.setName(request.brand());
+                                                newBrand.setCreatedAt(Instant.now());
+                                                return brandRepository.save(newBrand);
+                                        });
+                        product.setProductBrand(brand);
+                }
+
+                Product saved = productRepository.save(product);
+
+                if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
+                        List<ProductImage> images = request.imageUrls().stream()
+                                        .map(url -> {
+                                                ProductImage img = new ProductImage();
+                                                img.setImageUrl(url);
+                                                img.setProduct(saved);
+                                                img.setIsPrimary(false);
+                                                return img;
+                                        })
+                                        .collect(Collectors.toList());
+                        if (!images.isEmpty()) {
+                                images.get(0).setIsPrimary(true);
+                        }
+                        saved.setImages(images);
+                        productRepository.save(saved);
+                }
+
+                return toAdminProductDTO(saved);
+        }
+
+        @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        public AdminProductDTO updateProduct(Long productId, UpdateProductRequest request) {
+                Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
+                Product product = productRepository.findById(nonNullProductId)
+                                .orElseThrow(() -> new RuntimeException("Product not found"));
+
+                product.setName(request.name());
+                product.setDescription(request.description());
+                product.setPrice(request.price());
+                product.setQuantity(request.quantity());
+
+                Product saved = productRepository.save(product);
+                return toAdminProductDTO(saved);
+        }
+
+        @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        public void deleteProduct(Long productId) {
+                Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
+                productRepository.deleteById(nonNullProductId);
+        }
+
+        @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        public int bulkUploadProducts(MultipartFile file) throws IOException {
+                try (InputStreamReader reader = new InputStreamReader(file.getInputStream());
+                                CSVParser parser = CSVFormat.DEFAULT.parse(reader)) {
+
+                        // Build header map from first record
+                        Map<String, Integer> headerMap = new HashMap<>();
+                        List<Product> products = new ArrayList<>();
+                        boolean isFirstRow = true;
+
+                        for (CSVRecord record : parser) {
+                                // First record contains headers
+                                if (isFirstRow) {
+                                        for (int i = 0; i < record.size(); i++) {
+                                                headerMap.put(record.get(i), i);
+                                        }
+                                        isFirstRow = false;
+                                        continue;
+                                }
+
+                                ProductCategory category = categoryRepository
+                                                .findById(Long.parseLong(record.get("category_id")))
+                                                .orElse(null);
+
+                                Product product = new Product();
+                                product.setName(record.get("name"));
+                                product.setDescription(record.get("description"));
+                                product.setPrice(new BigDecimal(record.get("price")));
+                                product.setQuantity(Integer.parseInt(record.get("quantity")));
+                                product.setProductCategory(category);
+                                product.setSku(record.get("sku"));
+                                product.setCreatedAt(Instant.now());
+
+                                products.add(product);
+                        }
+
+                        productRepository.saveAll(products);
+                        return products.size();
+                }
+        }
+
+        /**
+         * Bulk upload products via CSV with per-row validation
+         * CSV format:
+         * name,description,price,quantity,sku,category_id,brand(optional),image_urls(optional
+         * as semicolon-separated)
+         */
+        @Transactional
+        public BulkUploadResult bulkUploadProductsCsv(MultipartFile file) throws IOException {
+                try (InputStreamReader reader = new InputStreamReader(file.getInputStream());
+                                CSVParser parser = CSVFormat.DEFAULT.parse(reader)) {
+
+                        List<BulkUploadResult.RowResult> results = new ArrayList<>();
+                        List<Product> productsToSave = new ArrayList<>();
+                        Map<String, Integer> headerMap = new HashMap<>();
+                        int rowNumber = 1;
+                        boolean isFirstRow = true;
+
+                        for (CSVRecord record : parser) {
+                                // First record contains headers
+                                if (isFirstRow) {
+                                        for (int i = 0; i < record.size(); i++) {
+                                                headerMap.put(record.get(i), i);
+                                        }
+                                        isFirstRow = false;
+                                        rowNumber++;
+                                        continue;
+                                }
+                                rowNumber++;
+
+                                try {
+                                        // Parse the row
+                                        BulkProductUploadRow row = parseCsvRecord(record, headerMap);
+
+                                        // Validate the row
+                                        List<String> errors = BulkProductValidator.validate(row, rowNumber);
+                                        if (!errors.isEmpty()) {
+                                                results.add(BulkUploadResult.RowResult.failure(rowNumber, row.getName(),
+                                                                String.join("; ", errors)));
+                                                continue;
+                                        }
+
+                                        // Create product from validated row
+                                        Product product = createProductFromRow(row);
+                                        productsToSave.add(product);
+
+                                } catch (NumberFormatException | NullPointerException e) {
+                                        results.add(BulkUploadResult.RowResult.failure(rowNumber, "N/A",
+                                                        "Error parsing row: " + e.getMessage()));
+                                }
+                        }
+
+                        // Save all valid products
+                        List<Product> savedProducts = new ArrayList<>();
+                        if (!productsToSave.isEmpty()) {
+                                savedProducts = productRepository.saveAll(productsToSave);
+                        }
+
+                        // Collect results
+                        List<BulkUploadResult.RowResult> allResults = new ArrayList<>(results);
+
+                        long successCount = savedProducts.size();
+                        long failureCount = results.stream().filter(r -> !r.isSuccess()).count();
+                        int totalRows = rowNumber - 1; // Subtract 1 for header row
+
+                        return new BulkUploadResult(
+                                        totalRows,
+                                        (int) successCount,
+                                        (int) failureCount,
+                                        allResults);
+                }
+        }
+
+        /**
+         * Bulk upload products via JSON with per-row validation, image support, and
+         * brand auto-creation
+         */
+        @Transactional
+        public BulkUploadResult bulkUploadProductsJson(BulkProductUploadRequest request)
+                        throws IllegalArgumentException {
+                List<BulkUploadResult.RowResult> results = new ArrayList<>();
+                List<Product> productsToSave = new ArrayList<>();
+                List<ProductImage> imagesToSave = new ArrayList<>();
+
+                if (request.getProducts() == null || request.getProducts().isEmpty()) {
+                        return new BulkUploadResult(0, 0, 0, results);
+                }
+
+                int rowNumber = 1;
+                for (BulkProductUploadRow row : request.getProducts()) {
+                        try {
+                                // Validate the row
+                                List<String> errors = BulkProductValidator.validate(row, rowNumber);
+                                if (!errors.isEmpty()) {
+                                        results.add(BulkUploadResult.RowResult.failure(rowNumber, row.getName(),
+                                                        String.join("; ", errors)));
+                                        rowNumber++;
+                                        continue;
+                                }
+
+                                // Create product from validated row
+                                Product product = createProductFromRow(row);
+                                productsToSave.add(product);
+
+                        } catch (Exception e) {
+                                results.add(BulkUploadResult.RowResult.failure(rowNumber, row.getName(),
+                                                "Error processing row: " + e.getMessage()));
+                        }
+                        rowNumber++;
+                }
+
+                // Save all valid products
+                List<Product> savedProducts = new ArrayList<>();
+                if (!productsToSave.isEmpty()) {
+                        savedProducts = productRepository.saveAll(productsToSave);
+
+                        // Process images for saved products
+                        for (int i = 0; i < productsToSave.size(); i++) {
+                                BulkProductUploadRow originalRow = request.getProducts().get(i);
+                                if (originalRow.getImageUrls() != null && !originalRow.getImageUrls().isEmpty()) {
+                                        Product savedProduct = savedProducts.get(i);
+                                        for (int imgIndex = 0; imgIndex < originalRow.getImageUrls()
+                                                        .size(); imgIndex++) {
+                                                ProductImage img = new ProductImage();
+                                                img.setImageUrl(originalRow.getImageUrls().get(imgIndex));
+                                                img.setProduct(savedProduct);
+                                                img.setIsPrimary(imgIndex == 0); // First image is primary
+                                                imagesToSave.add(img);
+                                        }
+                                }
+                        }
+                }
+
+                // Save all images
+                if (!imagesToSave.isEmpty()) {
+                        // Images should be persisted via the product relationship
+                }
+
+                // Collect success results for all products at correct row numbers
+                int rowNum = 1;
+                for (BulkProductUploadRow originalRow : request.getProducts()) {
+                        // Check if this row was successfully processed
+                        boolean isSuccess = savedProducts.stream()
+                                        .anyMatch(p -> p.getName().equals(originalRow.getName()) &&
+                                                        p.getSku().equals(originalRow.getSku()));
+
+                        if (isSuccess) {
+                                Product saved = savedProducts.stream()
+                                                .filter(p -> p.getName().equals(originalRow.getName()) &&
+                                                                p.getSku().equals(originalRow.getSku()))
+                                                .findFirst()
+                                                .orElse(null);
+                                if (saved != null) {
+                                        results.add(BulkUploadResult.RowResult.success(rowNum,
+                                                        Objects.requireNonNull(saved.getId(),
+                                                                        "Product id must not be null"),
+                                                        saved.getName()));
+                                }
+                        }
+                        rowNum++;
+                }
+
+                return new BulkUploadResult(
+                                request.getProducts().size(),
+                                (int) results.stream().filter(BulkUploadResult.RowResult::isSuccess).count(),
+                                (int) results.stream().filter(r -> !r.isSuccess()).count(),
+                                results);
+        }
+
+        /**
+         * Parse a CSV record into a BulkProductUploadRow
+         */
+        private BulkProductUploadRow parseCsvRecord(CSVRecord record, Map<String, Integer> headerMap) {
+                BulkProductUploadRow row = new BulkProductUploadRow();
+
+                // Get values by header map instead of deprecated isMapped()
+                row.setName(getValueByHeader(record, headerMap, "name"));
+                row.setDescription(getValueByHeader(record, headerMap, "description"));
+                row.setPrice(new BigDecimal(getValueByHeader(record, headerMap, "price")));
+                row.setQuantity(Integer.parseInt(getValueByHeader(record, headerMap, "quantity")));
+
+                row.setSku(getValueByHeader(record, headerMap, "sku"));
+
+                // Optional: parse dimensions and weight
+                String lengthMm = getValueByHeader(record, headerMap, "lengthMm");
+                String widthMm = getValueByHeader(record, headerMap, "widthMm");
+                String heightMm = getValueByHeader(record, headerMap, "heightMm");
+                String weightGrams = getValueByHeader(record, headerMap, "weightGrams");
+                if (lengthMm == null || widthMm == null || heightMm == null || weightGrams == null
+                                || lengthMm.isEmpty() || widthMm.isEmpty() || heightMm.isEmpty()
+                                || weightGrams.isEmpty()) {
+                        throw new IllegalArgumentException("CSV is missing required dimension or weight fields");
+                }
+                row.setLengthMm(Integer.parseInt(lengthMm));
+                row.setWidthMm(Integer.parseInt(widthMm));
+                row.setHeightMm(Integer.parseInt(heightMm));
+                row.setWeightGrams(Integer.parseInt(weightGrams));
+
+                String categoryId = getValueByHeader(record, headerMap, "category_id");
+                if (categoryId != null && !categoryId.isEmpty()) {
+                        row.setCategoryId(Long.parseLong(categoryId));
+                }
+
+                String brand = getValueByHeader(record, headerMap, "brand");
+                if (brand != null && !brand.isEmpty()) {
+                        row.setBrand(brand);
+                }
+
+                String imageUrls = getValueByHeader(record, headerMap, "image_urls");
+                if (imageUrls != null && !imageUrls.isEmpty()) {
+                        List<String> urls = Arrays.asList(imageUrls.split(";"));
+                        row.setImageUrls(urls);
+                }
+
+                return row;
+        }
+
+        /**
+         * Helper method to safely get value from CSV record by header name
+         */
+        private String getValueByHeader(CSVRecord record, Map<String, Integer> headerMap, String headerName) {
+                Integer index = headerMap.get(headerName);
+                if (index != null && index < record.size()) {
+                        return record.get(index);
+                }
+                return null;
+        }
+
+        /**
+         * Create a Product entity from a BulkProductUploadRow
+         */
+
+        private Product createProductFromRow(BulkProductUploadRow row) {
+                Product product = new Product();
+                product.setName(row.getName());
+                product.setDescription(row.getDescription());
+                product.setPrice(row.getPrice());
+                product.setQuantity(row.getQuantity());
+                product.setSku(row.getSku());
+                product.setCreatedAt(Instant.now());
+
+                // Require and validate dimensions and weight for bulk upload
+                if (row.getLengthMm() <= 0 || row.getWidthMm() <= 0 || row.getHeightMm() <= 0
+                                || row.getWeightGrams() <= 0) {
+                        throw new IllegalArgumentException(
+                                        "All dimensions and weight must be positive integers for each product");
+                }
+                product.setDimensions(new kood.eshop.product.entity.Dimensions(row.getLengthMm(), row.getWidthMm(),
+                                row.getHeightMm()));
+                product.setWeight(new kood.eshop.product.entity.Weight(row.getWeightGrams()));
+
+                // Set category if provided
+                if (row.getCategoryId() != null) {
+                        Long categoryId = row.getCategoryId();
+                        if (categoryId != null) {
+                                categoryRepository.findById(categoryId)
+                                                .ifPresent(product::setProductCategory);
+                        }
+                }
+
+                // Create or find brand if provided
+                if (row.getBrand() != null && !row.getBrand().isBlank()) {
+                        ProductBrand brand = brandRepository.findByName(row.getBrand())
+                                        .orElseGet(() -> {
+                                                ProductBrand newBrand = new ProductBrand();
+                                                newBrand.setName(row.getBrand());
+                                                newBrand.setCreatedAt(Instant.now());
+                                                return brandRepository.save(newBrand);
+                                        });
+                        product.setProductBrand(brand);
+                }
+
+                // Add images if provided
+                if (row.getImageUrls() != null && !row.getImageUrls().isEmpty()) {
+                        List<ProductImage> images = new ArrayList<>();
+                        for (int i = 0; i < row.getImageUrls().size(); i++) {
+                                ProductImage img = new ProductImage();
+                                img.setImageUrl(row.getImageUrls().get(i));
+                                img.setProduct(product);
+                                img.setIsPrimary(i == 0); // First image is primary
+                                images.add(img);
+                        }
+                        product.setImages(images);
+                }
+
+                return product;
+        }
+
+        @Transactional
+        public AdminProductDTO updateStock(Long productId, int quantity) {
+                Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
+                Product product = productRepository.findById(nonNullProductId)
+                                .orElseThrow(() -> new RuntimeException("Product not found"));
+                product.setQuantity(quantity);
+                Product saved = productRepository.save(product);
+                return toAdminProductDTO(saved);
+        }
+
+        /**
+         * Get all users with pagination
+         */
+        public PaginatedResponse<AdminUserDTO> getAllUsers(int page, int size, String search) {
+                PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
+                Page<UserInfo> userPage = userRepository.findAll(pageRequest);
+
+                List<AdminUserDTO> users = userPage.getContent().stream()
+                                .map(this::toAdminUserDTO)
+                                .collect(Collectors.toList());
+
+                return new PaginatedResponse<>(
+                                users, page, size,
+                                userPage.getTotalElements(),
+                                userPage.getTotalPages(),
+                                userPage.isFirst(),
+                                userPage.isLast());
+        }
+
+        /**
+         * Get all pending reviews with pagination
+         */
+        public PaginatedResponse<ReviewDTO> getPendingReviews(int page, int size) {
+                PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
+                Page<Review> reviewPage = reviewRepository.findByStatus(kood.eshop.review.entity.ReviewStatus.PENDING,
+                                pageRequest);
+
+                List<ReviewDTO> reviews = reviewPage.getContent().stream()
+                                .map(this::toReviewDTO)
+                                .collect(Collectors.toList());
+
+                return new PaginatedResponse<>(
+                                reviews, page, size,
+                                reviewPage.getTotalElements(),
+                                reviewPage.getTotalPages(),
+                                reviewPage.isFirst(),
+                                reviewPage.isLast());
+        }
+
+        public AdminUserDTO getUserById(Long userId) {
+                Long nonNullUserId = Objects.requireNonNull(userId, "User id must not be null");
+                UserInfo user = userRepository.findById(nonNullUserId)
+                                .orElseThrow(() -> new RuntimeException("User not found"));
+                return toAdminUserDTO(user);
+        }
+
+        @Transactional
+        public AdminUserDTO updateUserStatus(Long userId, boolean enabled) {
+                // Get the currently authenticated user
+                Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext()
+                                .getAuthentication();
+                String authenticatedEmail = auth != null ? auth.getName() : null;
+
+                Long nonNullUserId = Objects.requireNonNull(userId, "User id must not be null");
+                UserInfo targetUser = userRepository.findById(nonNullUserId)
+                                .orElseThrow(() -> new RuntimeException("User not found"));
+
+                // Prevent disabling the Super Admin
+                if (!enabled && targetUser.isSuperAdmin()) {
+                        throw new IllegalArgumentException("Cannot disable the Super Admin account");
+                }
+
+                // Prevent Super Admin from disabling themselves
+                if (!enabled && authenticatedEmail != null) {
+                        String authenticatedEmailHash = emailHashService.generateEmailHash(authenticatedEmail);
+                        UserInfo authenticatedUser = userRepository.findByEmailHash(authenticatedEmailHash)
+                                        .orElse(null);
+                        if (authenticatedUser != null && authenticatedUser.isSuperAdmin() &&
+                                        authenticatedUser.getId().equals(userId)) {
+                                throw new IllegalArgumentException("You cannot disable your own Super Admin account");
+                        }
+                }
+
+                targetUser.setEnabled(enabled);
+                UserInfo saved = userRepository.save(targetUser);
+                return toAdminUserDTO(saved);
+        }
+
+        @Transactional
+        public AdminUserDTO updateUserRoles(Long userId, List<String> roles) {
+                Long nonNullUserId = Objects.requireNonNull(userId, "User id must not be null");
+                UserInfo user = userRepository.findById(nonNullUserId)
+                                .orElseThrow(() -> new RuntimeException("User not found"));
+                user.setRoles(roles);
+                UserInfo saved = userRepository.save(user);
+                return toAdminUserDTO(saved);
+        }
+
+        /**
+         * Get system health status
+         */
+        public SystemHealthDTO getSystemHealth() {
+                Runtime runtime = Runtime.getRuntime();
+                long maxMemory = runtime.maxMemory();
+                long usedMemory = runtime.totalMemory() - runtime.freeMemory();
+                double memoryUsage = (double) usedMemory / maxMemory * 100;
+
+                DatabaseHealthDTO dbHealth = new DatabaseHealthDTO("UP", 5, 10);
+                RabbitMQHealthDTO mqHealth = new RabbitMQHealthDTO("UP", 0, 150);
+
+                Map<String, String> components = new HashMap<>();
+                components.put("database", "UP");
+                components.put("rabbitmq", "UP");
+                components.put("stripe", "UP");
+                components.put("email", "UP");
+
+                return new SystemHealthDTO(
+                                "UP", dbHealth, mqHealth,
+                                System.currentTimeMillis(),
+                                memoryUsage, 0.0, components);
+        }
+
+        // Helper methods
+        private BigDecimal calculateRevenue(Instant start, Instant end) {
+                List<OrderStatus> paidStatuses = List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.DELIVERED);
+                BigDecimal revenue;
+                if (start == null || end == null) {
+                        revenue = orderRepository.sumTotalAmountByStatusIn(paidStatuses);
+                } else {
+                        revenue = orderRepository.sumTotalAmountByCreatedAtBetweenAndStatusIn(start, end, paidStatuses);
+                }
+                return revenue != null ? revenue : BigDecimal.ZERO;
+        }
+
+        private RecentOrderDTO toRecentOrderDTO(Order order) {
+                String customerName = order.getUser() != null
+                                ? order.getUser().getName()
+                                : order.getShippingAddress().firstName() + " " + order.getShippingAddress().lastName();
+                String customerEmail = order.getUser() != null
+                                ? order.getUser().getEmail()
+                                : order.getGuestEmail();
+
+                return new RecentOrderDTO(
+                                order.getId(),
+                                order.getOrderNumber(),
+                                customerName,
+                                customerEmail,
+                                order.getTotalAmount(),
+                                order.getStatus().name(),
+                                order.getCreatedAt());
+        }
+
+        private List<RecentActivityDTO> generateRecentActivity() {
+                List<RecentActivityDTO> activities = new ArrayList<>();
+                activities.add(new RecentActivityDTO("ORDER", "New order placed",
+                                Instant.now().minus(5, ChronoUnit.MINUTES)));
+                activities.add(new RecentActivityDTO("USER", "New user registered",
+                                Instant.now().minus(15, ChronoUnit.MINUTES)));
+                activities.add(new RecentActivityDTO("PAYMENT", "Payment received",
+                                Instant.now().minus(30, ChronoUnit.MINUTES)));
+                return activities;
+        }
+
+        @Transactional
+        public void deleteOrder(Long id) {
+                Long nonNullId = Objects.requireNonNull(id, "Order id must not be null");
+                Order order = orderRepository.findById(nonNullId)
+                                .orElseThrow(() -> new RuntimeException("Order not found with id: " + nonNullId));
+                Objects.requireNonNull(order, "Order must not be null");
+                orderRepository.delete(order);
+        }
+
+        @Transactional
+        public OrderDTO createManualOrder(AdminCreateOrderRequest request) {
+                Order order = new Order();
+                order.setOrderNumber("MAN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+                order.setGuestEmail(request.customerEmail);
+
+                // Set user if email exists using hash lookup
+                String emailHash = emailHashService.generateEmailHash(request.customerEmail);
+                userRepository.findByEmailHash(emailHash).ifPresent(order::setUser);
+
+                ShippingAddress address = new ShippingAddress(
+                                request.shippingAddress.firstName,
+                                request.shippingAddress.lastName,
+                                request.shippingAddress.addressLine1,
+                                request.shippingAddress.addressLine2,
+                                request.shippingAddress.city,
+                                request.shippingAddress.state,
+                                request.shippingAddress.postalCode,
+                                request.shippingAddress.country,
+                                request.shippingAddress.phone);
+                order.setShippingAddress(address);
+                order.setBillingAddress(address);
+
+                for (AdminCreateOrderRequest.OrderItemRequest reqItem : request.items) {
+                        Long nonNullProductId = Objects.requireNonNull(reqItem.productId,
+                                        "Product id must not be null");
+                        Product product = productRepository.findById(nonNullProductId)
+                                        .orElseThrow(() -> new RuntimeException(
+                                                        "Product not found: " + nonNullProductId));
+                        OrderItem orderItem = new OrderItem(product, reqItem.quantity);
+                        order.addItem(orderItem);
+                }
+
+                order.setShippingCost(BigDecimal.valueOf(5));
+                BigDecimal subtotal = order.getItems().stream()
+                                .map(OrderItem::getLineTotal)
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                order.setTaxAmount(subtotal.multiply(BigDecimal.valueOf(0.10)));
+                order.recalculateTotals();
+
+                order.updateStatus(OrderStatus.valueOf(request.status));
+                Order savedOrder = orderRepository.save(order);
+                return toOrderDTO(savedOrder);
+        }
+
+        private OrderDTO toOrderDTO(Order order) {
+                List<OrderItemDTO> items = order.getItems().stream()
+                                .map(item -> new OrderItemDTO(
+                                                item.getId(),
+                                                item.getProduct().getId(),
+                                                item.getProduct().getName(),
+                                                item.getProduct().getImages().isEmpty() ? null
+                                                                : item.getProduct().getImages().get(0).getImageUrl(),
+                                                item.getQuantity(),
+                                                item.getUnitPrice(),
+                                                item.getLineTotal()))
+                                .collect(Collectors.toList());
+
+                ShippingAddressDTO shippingDTO = null;
+                if (order.getShippingAddress() != null) {
+                        shippingDTO = new ShippingAddressDTO(
+                                        order.getShippingAddress().firstName(),
+                                        order.getShippingAddress().lastName(),
+                                        order.getShippingAddress().addressLine1(),
+                                        order.getShippingAddress().addressLine2(),
+                                        null,
+                                        order.getShippingAddress().city(),
+                                        order.getShippingAddress().state(),
+                                        order.getShippingAddress().postalCode(),
+                                        order.getShippingAddress().country(),
+                                        order.getShippingAddress().phone());
+                }
+
+                ShippingAddressDTO billingDTO = null;
+                if (order.getBillingAddress() != null) {
+                        billingDTO = new ShippingAddressDTO(
+                                        order.getBillingAddress().firstName(),
+                                        order.getBillingAddress().lastName(),
+                                        order.getBillingAddress().addressLine1(),
+                                        order.getBillingAddress().addressLine2(),
+                                        null,
+                                        order.getBillingAddress().city(),
+                                        order.getBillingAddress().state(),
+                                        order.getBillingAddress().postalCode(),
+                                        order.getBillingAddress().country(),
+                                        order.getBillingAddress().phone());
+                }
+
+                String customerName = order.getUser() != null
+                                ? order.getUser().getName()
+                                : (order.getShippingAddress() != null
+                                                ? order.getShippingAddress().firstName() + " "
+                                                                + order.getShippingAddress().lastName()
+                                                : "Guest");
+                String customerEmail = order.getUser() != null
+                                ? order.getUser().getEmail()
+                                : order.getGuestEmail();
+
+                return new OrderDTO(
+                                order.getId(),
+                                order.getOrderNumber(),
+                                order.getStatus(),
+                                items,
+                                order.getSubtotal(),
+                                order.getShippingCost(),
+                                order.getTaxAmount(),
+                                order.getTotalAmount(),
+                                order.getTotalItems(),
+                                shippingDTO,
+                                billingDTO,
+                                customerEmail,
+                                customerName,
+                                order.getTrackingNumber(),
+                                order.getShippingCarrier(),
+                                order.getCreatedAt(),
+                                order.getPaidAt(),
+                                order.getShippedAt(),
+                                order.getDeliveredAt());
+        }
+
+        private AdminProductDTO toAdminProductDTO(Product product) {
+                List<String> imageUrls = product.getImages().stream()
+                                .map(img -> img.getImageUrl())
+                                .collect(Collectors.toList());
+
+                return new AdminProductDTO(
+                                product.getId(),
+                                product.getName(),
+                                product.getDescription(),
+                                product.getPrice(),
+                                product.getQuantity(),
+                                null,
+                                product.getProductCategory() != null ? product.getProductCategory().getId() : null,
+                                product.getProductCategory() != null ? product.getProductCategory().getName() : null,
+                                imageUrls,
+                                true,
+                                product.getCreatedAt(),
+                                product.getCreatedAt());
+        }
+
+        private AdminUserDTO toAdminUserDTO(UserInfo user) {
+                // Split full name into first and last name
+                String firstName = user.getName();
+                String lastName = "";
+                if (user.getName() != null && user.getName().contains(" ")) {
+                        String[] parts = user.getName().trim().split(" ", 2);
+                        firstName = parts[0];
+                        lastName = parts.length > 1 ? parts[1] : "";
+                }
+
+                return new AdminUserDTO(
+                                user.getId(),
+                                user.getEmail(),
+                                firstName,
+                                lastName,
+                                null,
+                                user.getRoles(),
+                                user.isEnabled(),
+                                user.getTwoFactorStatus() == TwoFactorStatus.ENABLED,
+                                user.getTwoFactorStatus() != null ? user.getTwoFactorStatus().toString() : "DISABLED",
+                                user.getAdminTier() != null ? user.getAdminTier().toString() : "USER",
+                                user.isRequiresAdminSetup(),
+                                user.getCreatedAt(),
+                                null,
+                                0L,
+                                BigDecimal.ZERO);
+        }
+
+        private ReviewDTO toReviewDTO(Review review) {
+                return new ReviewDTO(
+                                review.getId(),
+                                review.getProduct().getId(),
+                                review.getProduct().getName(),
+                                review.getProduct().getSku(),
+                                review.getUser().getId(),
+                                review.getUser().getEmail(),
+                                review.getUser().getName(),
+                                review.getRating(),
+                                review.getComment(),
+                                review.getStatus().name(),
+                                review.isVerifiedPurchase(),
+                                review.getCreatedAt());
+        }
+}

@@ -1,0 +1,40 @@
+.starRating {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.star {
+  font-size: 1.5rem;
+  color: #fbbf24;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.star.readonly {
+  cursor: default;
+}
+
+.star.active {
+  color: #667eea;
+}
+
+.filled {
+  color: #fbbf24;
+}
+.empty {
+  color: #d1d5db;
+}
+.interactive {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.small {
+  font-size: 1rem;
+}
+.medium {
+  font-size: 1.5rem;
+}
+.large {
+  font-size: 2rem;
+}

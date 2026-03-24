@@ -1,0 +1,47 @@
+.breadcrumb {
+  margin-bottom: 0.5rem;
+  position: relative;
+  z-index: 2;
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  flex-wrap: wrap;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.link {
+  color: #1a5c1a;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.link:hover {
+  color: #0d3d0d;
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 3px solid #1a5c1a;
+  outline-offset: 2px;
+}
+
+.separator {
+  color: #6b7280;
+}
+
+.current {
+  color: #374151;
+  font-weight: 500;
+}

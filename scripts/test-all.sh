@@ -1,0 +1,156 @@
+#!/bin/bash
+# Run consolidated tests for both frontend and backend, displaying detailed results
+# Provides comprehensive test statistics and detailed output analysis
+# Usage: ./test-all.sh [backend|frontend|all]
+
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+BACKEND_DIR="$PROJECT_DIR/backend"
+FRONTEND_DIR="$PROJECT_DIR/frontend"
+
+# Color codes
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+MAGENTA='\033[0;35m'
+BOLD='\033[1m'
+DIM='\033[2m'
+NC='\033[0m'
+
+# Test results storage
+declare -a BACKEND_STATS
+declare -a FRONTEND_STATS
+BACKEND_STATUS=""
+FRONTEND_STATUS=""
+BACKEND_TOTAL_TESTS=0
+BACKEND_PASSED_TESTS=0
+FRONTEND_TOTAL_TESTS=0
+FRONTEND_PASSED_TESTS=0
+
+# Functions
+print_header() {
+	echo -e ""
+	echo -e "${BLUE}${BOLD}╔════════════════════════════════════════════════════════════════╗${NC}"
+	echo -e "${BLUE}${BOLD}║  $1${NC}"
+	echo -e "${BLUE}${BOLD}╚════════════════════════════════════════════════════════════════╝${NC}"
+	echo -e ""
+}
+
+print_section() {
+	echo -e "\n${BOLD}▶ $1${NC}"
+}
+
+print_success() {
+	echo -e "${GREEN}✓${NC} $1"
+}
+
+print_error() {
+	echo -e "${RED}✗${NC} $1"
+}
+
+print_warning() {
+	echo -e "${YELLOW}⚠${NC} $1"
+}
+
+print_info() {
+	echo -e "${BLUE}ℹ${NC} $1"
+}
+
+print_stat() {
+	echo -e "${CYAN}  $1${NC}"
+}
+
+print_detail() {
+	echo -e "${DIM}    └─ $1${NC}"
+}
+
+
+print_divider() {
+	   echo -e "${DIM}────────────────────────────────────────────────────────────────${NC}"
+}
+
+# ================= MAIN LOGIC =================
+
+
+run_backend_tests() {
+	print_section "Running backend tests (Maven)"
+	pushd "$BACKEND_DIR" > /dev/null
+	# Capture Maven output
+	mvn test | tee backend-test-output.log
+	local status=${PIPESTATUS[0]}
+	# Parse results
+	BACKEND_TOTAL_TESTS=$(grep -Eo 'Tests run: [0-9]+' backend-test-output.log | awk '{sum+=$3} END{print sum+0}')
+	BACKEND_FAILURES=$(grep -Eo 'Failures: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
+	BACKEND_ERRORS=$(grep -Eo 'Errors: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
+	BACKEND_SKIPPED=$(grep -Eo 'Skipped: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
+	BACKEND_FAILED_TESTS=$(awk '/Failed tests:/{flag=1;next}/^$/{flag=0}flag' backend-test-output.log | tr -d '\r')
+	popd > /dev/null
+	if [ $status -eq 0 ]; then
+		print_success "Backend tests passed"
+	else
+		print_error "Backend tests failed"
+	fi
+	return $status
+}
+
+
+run_frontend_tests() {
+	print_section "Running frontend tests (pnpm test)"
+	if command -v pnpm &> /dev/null; then
+		(cd "$FRONTEND_DIR" && pnpm test) | tee "$PROJECT_DIR/frontend-test-output.log"
+		local status=${PIPESTATUS[0]}
+	else
+		(cd "$FRONTEND_DIR" && npm test) | tee "$PROJECT_DIR/frontend-test-output.log"
+		local status=${PIPESTATUS[0]}
+	fi
+	# Parse Jest output
+	FRONTEND_TOTAL_TESTS=$(grep -Eo 'Tests: +[0-9]+ total' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+	FRONTEND_FAILED=$(grep -Eo 'Tests: +[0-9]+ failed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+	FRONTEND_PASSED=$(grep -Eo 'Tests: +[0-9]+ passed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+	FRONTEND_FAILED_TESTS=$(awk '/Test Suites:.*failed/{flag=1;next}/^$/{flag=0}flag' "$PROJECT_DIR/frontend-test-output.log" | tr -d '\r')
+	if [ $status -eq 0 ]; then
+		print_success "Frontend tests passed"
+	else
+		print_error "Frontend tests failed"
+	fi
+	return $status
+}
+
+
+print_summary() {
+	echo -e "\n${MAGENTA}${BOLD}==================== TEST SUMMARY ====================${NC}"
+	echo -e "${CYAN}Backend:${NC}"
+	echo -e "  Total:   ${BOLD}${BACKEND_TOTAL_TESTS}${NC}  Failures: ${RED}${BACKEND_FAILURES}${NC}  Errors: ${RED}${BACKEND_ERRORS}${NC}  Skipped: ${YELLOW}${BACKEND_SKIPPED}${NC}"
+	if [ "$BACKEND_FAILED_TESTS" != "" ]; then
+		echo -e "  ${RED}Failed tests:${NC}\n$BACKEND_FAILED_TESTS"
+	fi
+	echo -e "${CYAN}Frontend:${NC}"
+	echo -e "  Total:   ${BOLD}${FRONTEND_TOTAL_TESTS}${NC}  Passed: ${GREEN}${FRONTEND_PASSED}${NC}  Failed: ${RED}${FRONTEND_FAILED}${NC}"
+	if [ "$FRONTEND_FAILED_TESTS" != "" ]; then
+		echo -e "  ${RED}Failed tests:${NC}\n$FRONTEND_FAILED_TESTS"
+	fi
+	echo -e "${MAGENTA}${BOLD}======================================================${NC}\n"
+}
+
+main() {
+	print_header "I Love Shopping — Full Test Suite"
+	run_backend_tests
+	backend_status=$?
+	print_divider
+	run_frontend_tests
+	frontend_status=$?
+	print_divider
+	print_summary
+	if [ $backend_status -eq 0 ] && [ $frontend_status -eq 0 ]; then
+		print_success "All tests passed!"
+		exit 0
+	else
+		print_error "Some tests failed. See summary above."
+		exit 1
+	fi
+}
+
+main "$@"

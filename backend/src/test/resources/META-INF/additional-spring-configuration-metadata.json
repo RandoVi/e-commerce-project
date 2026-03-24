@@ -1,0 +1,44 @@
+{"properties": [
+  {
+    "name": "recaptcha.v2.secret",
+    "type": "java.lang.String",
+    "description": "Codes"
+  },
+  {
+    "name": "recaptcha.v3.secret",
+    "type": "java.lang.String",
+    "description": "Codes"
+  },
+  {
+    "name": "token-secret",
+    "type": "java.lang.String",
+    "description": "token"
+  },
+  {
+    "name": "oauth.redirect-uri",
+    "type": "java.lang.String",
+    "description": "Redirect uri"
+  }
+  ,
+  {
+    "name": "google.client-secret",
+    "type": "java.lang.String",
+    "description": "google client secret'"
+  }
+  ,
+  {
+    "name": "google.client-id",
+    "type": "java.lang.String",
+    "description": "google client id"
+  },
+ {
+    "name": "token.access.expiry-seconds",
+    "type": "java.lang.String",
+    "description": "access token expiration time in seconds"
+  },
+ {
+    "name": "token.refresh.expiry-seconds",
+    "type": "java.lang.String",
+    "description": "refresh token expiration time in seconds"
+  }]
+}

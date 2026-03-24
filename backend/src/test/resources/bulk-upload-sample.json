@@ -1,0 +1,122 @@
+{
+  "products": [
+    {
+      "name": "Wireless Bluetooth Headphones",
+      "description": "Premium wireless headphones with noise cancellation and 30-hour battery life",
+      "price": 129.99,
+      "quantity": 50,
+      "sku": "WBH-001",
+      "categoryId": 1,
+      "brand": "AudioPro",
+      "imageUrls": [
+        "https://example.com/images/headphones-001.jpg",
+        "https://example.com/images/headphones-001-alt.jpg"
+      ]
+    },
+    {
+      "name": "4K USB-C Webcam",
+      "description": "Professional 4K webcam with auto-focus and built-in microphone",
+      "price": 189.99,
+      "quantity": 35,
+      "sku": "WCM-004",
+      "categoryId": 1,
+      "brand": "TechVision",
+      "imageUrls": [
+        "https://example.com/images/webcam-004.jpg"
+      ]
+    },
+    {
+      "name": "Mechanical Gaming Keyboard RGB",
+      "description": "High-performance mechanical keyboard with customizable RGB lighting and aluminum frame",
+      "price": 149.99,
+      "quantity": 75,
+      "sku": "KBD-RGB-001",
+      "categoryId": 1,
+      "brand": "GamerGear",
+      "imageUrls": [
+        "https://example.com/images/keyboard-rgb-001.jpg",
+        "https://example.com/images/keyboard-rgb-001-detail.jpg"
+      ]
+    },
+    {
+      "name": "Portable SSD 1TB USB-C",
+      "description": "Ultra-fast SSD with 550MB/s read speeds and durable aluminum construction",
+      "price": 99.99,
+      "quantity": 100,
+      "sku": "SSD-1TB-UC",
+      "categoryId": 2,
+      "brand": "StorageTech",
+      "imageUrls": [
+        "https://example.com/images/ssd-1tb.jpg"
+      ]
+    },
+    {
+      "name": "USB-C Docking Station 6-Port",
+      "description": "Multi-port docking station with HDMI, USB 3.0, and power delivery",
+      "price": 79.99,
+      "quantity": 60,
+      "sku": "DOCK-6P-UC",
+      "categoryId": 2,
+      "brand": "ConnectHub",
+      "imageUrls": [
+        "https://example.com/images/dock-6port.jpg",
+        "https://example.com/images/dock-6port-side.jpg"
+      ]
+    },
+    {
+      "name": "Smartphone Stand Premium",
+      "description": "Adjustable aluminum smartphone stand compatible with all devices",
+      "price": 24.99,
+      "quantity": 200,
+      "sku": "STAND-PREM-01",
+      "categoryId": 3,
+      "brand": "MobileFirst"
+    },
+    {
+      "name": "Laptop Screen Protector 15-inch",
+      "description": "Anti-glare screen protector for 15-inch laptops",
+      "price": 19.99,
+      "quantity": 150,
+      "sku": "SPR-15-AG",
+      "categoryId": 3,
+      "brand": "ScreenGuard",
+      "imageUrls": [
+        "https://example.com/images/screen-protector-15.jpg"
+      ]
+    },
+    {
+      "name": "Portable Phone Charger 20000mAh",
+      "description": "High-capacity power bank with dual USB ports and fast charging",
+      "price": 39.99,
+      "quantity": 120,
+      "sku": "PB-20000-DSL",
+      "categoryId": 2,
+      "brand": "PowerCell"
+    },
+    {
+      "name": "Wireless Mouse Ergonomic",
+      "description": "Ergonomic wireless mouse with precision tracking and comfortable grip",
+      "price": 34.99,
+      "quantity": 90,
+      "sku": "MOUSE-ERG-WL",
+      "categoryId": 1,
+      "brand": "ErgoTech",
+      "imageUrls": [
+        "https://example.com/images/mouse-ergonomic.jpg",
+        "https://example.com/images/mouse-ergonomic-top.jpg"
+      ]
+    },
+    {
+      "name": "USB Cable Braided 6ft",
+      "description": "Durable braided USB-C to USB-A cable 6 feet long",
+      "price": 14.99,
+      "quantity": 300,
+      "sku": "CABLE-BRAID-6FT",
+      "categoryId": 3,
+      "brand": "CableMax",
+      "imageUrls": [
+        "https://example.com/images/cable-braided-6ft.jpg"
+      ]
+    }
+  ]
+}

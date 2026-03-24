@@ -1,0 +1,11 @@
+name,description,price,quantity,sku,category_id,brand,image_urls
+Wireless Bluetooth Headphones,Premium wireless headphones with noise cancellation and 30-hour battery life,129.99,50,WBH-001,1,AudioPro,https://example.com/images/headphones-001.jpg;https://example.com/images/headphones-001-alt.jpg
+4K USB-C Webcam,Professional 4K webcam with auto-focus and built-in microphone,189.99,35,WCM-004,1,TechVision,https://example.com/images/webcam-004.jpg
+Mechanical Gaming Keyboard RGB,High-performance mechanical keyboard with customizable RGB lighting and aluminum frame,149.99,75,KBD-RGB-001,1,GamerGear,https://example.com/images/keyboard-rgb-001.jpg;https://example.com/images/keyboard-rgb-001-detail.jpg
+Portable SSD 1TB USB-C,Ultra-fast SSD with 550MB/s read speeds and durable aluminum construction,99.99,100,SSD-1TB-UC,2,StorageTech,https://example.com/images/ssd-1tb.jpg
+USB-C Docking Station 6-Port,Multi-port docking station with HDMI USB 3.0 and power delivery,79.99,60,DOCK-6P-UC,2,ConnectHub,https://example.com/images/dock-6port.jpg;https://example.com/images/dock-6port-side.jpg
+Smartphone Stand Premium,Adjustable aluminum smartphone stand compatible with all devices,24.99,200,STAND-PREM-01,3,MobileFirst,
+Laptop Screen Protector 15-inch,Anti-glare screen protector for 15-inch laptops,19.99,150,SPR-15-AG,3,ScreenGuard,https://example.com/images/screen-protector-15.jpg
+Portable Phone Charger 20000mAh,High-capacity power bank with dual USB ports and fast charging,39.99,120,PB-20000-DSL,2,PowerCell,
+Wireless Mouse Ergonomic,Ergonomic wireless mouse with precision tracking and comfortable grip,34.99,90,MOUSE-ERG-WL,1,ErgoTech,https://example.com/images/mouse-ergonomic.jpg;https://example.com/images/mouse-ergonomic-top.jpg
+USB Cable Braided 6ft,Durable braided USB-C to USB-A cable 6 feet long,14.99,300,CABLE-BRAID-6FT,3,CableMax,https://example.com/images/cable-braided-6ft.jpg

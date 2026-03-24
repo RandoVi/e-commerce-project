@@ -1,0 +1,15 @@
+.rangeLabels {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.rangeLabels span {
+  flex: 0 0 auto;
+}
+
+.rangeLabels span:nth-child(2) {
+  flex: 1 1 auto;
+  text-align: center;
+}

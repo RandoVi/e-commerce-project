@@ -1,0 +1,203 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: dot-com-retail-db
+    environment:
+      POSTGRES_DB: dot-com-retail
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-root}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  # RabbitMQ Message Queue
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: dot-com-retail-mq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - app-network
+
+  # Redis Cache and Session Store
+  redis:
+    image: redis:7-alpine
+    container_name: dot-com-retail-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - app-network
+
+  # Mailpit Email Testing (SMTP for development and testing)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: dot-com-retail-mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8025",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dot-com-retail-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dot-com-retail
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-guest}
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      TOKEN_SECRET: ${TOKEN_SECRET:-5367566859703373367639792F423F452848284D6251655468576D5A71347437}
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:-MyVerySecretEncryptionKey123!}
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+      SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/oauth/google/callback}
+      RECAPTCHA_V3_SECRET: ${RECAPTCHA_V3_SECRET:-6LdV7AAsAAAAACtqPNIXkIXKJk87g1Yp40etMBj3}
+      RECAPTCHA_V2_SECRET: ${RECAPTCHA_V2_SECRET:-6Lft_AAsAAAAAGdnBKFkSakCkBuMNMlDscOW1l7E}
+      APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
+      APP_UPLOAD_DIR: ${APP_UPLOAD_DIR:-/app/uploads}
+      APP_UPLOAD_BASE_URL: ${APP_UPLOAD_BASE_URL:-http://localhost:8080/api/files}
+      APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-true}
+      APP_RATE_LIMITING_ENABLED: ${APP_RATE_LIMITING_ENABLED:-true}
+      APP_ADMIN_CREATE_DEFAULT: "true"
+      APP_ADMIN_INITIAL_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--no-verbose",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8080/actuator/health",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - ./backend/src/main/resources/uploads:/app/uploads
+    networks:
+      - app-network
+
+  # Frontend Next.js Application
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+        NEXT_PUBLIC_GOOGLE_REDIRECT_URI: ${NEXT_PUBLIC_GOOGLE_REDIRECT_URI}
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+        BACKEND_URL: http://backend:8080
+        NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY}
+        NEXT_PUBLIC_RECAPTCHA_V2_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_V2_SITE_KEY}
+    container_name: dot-com-retail-frontend
+    environment:
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+      NEXT_PUBLIC_GOOGLE_REDIRECT_URI: ${NEXT_PUBLIC_GOOGLE_REDIRECT_URI}
+      NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY}
+      NEXT_PUBLIC_RECAPTCHA_V2_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_V2_SITE_KEY}
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-network
+    user: root
+    # For development, uncomment the following volumes to enable live code updates and hot-reloading:
+    # - ./frontend:/app           # Mounts local frontend code into the container
+    # - /app/node_modules         # Ensures node_modules in container is used, not overwritten by host
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: dot-com-retail-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  redis_data:
+  uploads_data:
+
+networks:
+  app-network:
+    driver: bridge

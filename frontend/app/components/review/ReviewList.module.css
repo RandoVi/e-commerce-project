@@ -1,0 +1,161 @@
+.pendingReview {
+  background: #fffbe6;
+  border: 1px solid #ffe066;
+  padding: 1rem;
+  margin: 1rem 0;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(255, 224, 102, 0.15);
+}
+
+.alreadyReviewedMessage {
+  background: #f0f9ff;
+  border-left: 4px solid #22c55e;
+  padding: 1rem;
+  margin: 1rem 0;
+  border-radius: 4px;
+  color: #166534;
+  font-weight: 500;
+}
+
+/* Highlight for user's own review */
+.userOwnReview {
+  background: linear-gradient(to right, #fef3c7, #fef9e7);
+  border: 2px solid #fbbf24;
+  box-shadow: 0 2px 8px rgba(251, 191, 36, 0.15);
+}
+
+.userOwnReviewBadge {
+  display: inline-block;
+  background: #fbbf24;
+  color: #78350f;
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 0.5rem;
+  text-transform: uppercase;
+}
+.pendingStatus {
+  color: #bfa600;
+  font-weight: bold;
+  margin-top: 0.5rem;
+  display: inline-block;
+}
+.reviewList {
+  margin-top: 2rem;
+}
+
+.heading {
+  margin-bottom: 1.5rem;
+  color: #333;
+}
+
+.reviewCard {
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.reviewHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.productThumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid #e6e6e6;
+}
+
+.reviewerName {
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.verifiedBadge {
+  background: #10b981;
+  color: white;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+.reviewDate {
+  font-size: 0.875rem;
+  color: #999;
+}
+
+.reviewComment {
+  color: #555;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+
+.reviewFooter {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f0f0f0;
+}
+
+.helpfulText {
+  font-size: 0.875rem;
+  color: #666;
+}
+
+.voteBtn {
+  background: #f5f5f5;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+}
+
+.voteBtn:hover {
+  background: #e0e0e0;
+}
+
+.loadMore {
+  width: 100%;
+  padding: 1rem;
+  background: white;
+  border: 2px solid #667eea;
+  color: #667eea;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.loadMore:hover {
+  background: #667eea;
+  color: white;
+}
+
+.loading,
+.noReviews {
+  text-align: center;
+  padding: 2rem;
+  color: #999;
+}

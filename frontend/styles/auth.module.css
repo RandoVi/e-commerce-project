@@ -1,0 +1,670 @@
+/* Auth Pages Styles - Login, Register, Password Reset */
+.authContainer {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: linear-gradient(135deg, #faf8f5 0%, #f5f0e8 100%);
+}
+
+.authCard {
+  width: 100%;
+  max-width: 440px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+  padding: 2.5rem;
+}
+
+.authHeader {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.authHeader h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0 0 0.5rem;
+}
+
+.authHeader p {
+  color: #374151;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+/* Form Styles */
+.authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.passwordGroup {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.formGroup label {
+  font-weight: 500;
+  color: #1f2937;
+  font-size: 0.875rem;
+}
+
+.formGroup input {
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 1rem;
+  color: #1f2937;
+  background: #faf8f5;
+  transition: all 0.2s;
+}
+
+.formGroup input:focus {
+  outline: none;
+  border-color: #1a5c1a;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(26, 92, 26, 0.15);
+}
+
+.formGroup input::placeholder {
+  color: #6b7280;
+}
+
+.formGroup input:disabled {
+  background: #e5e7eb;
+  cursor: not-allowed;
+}
+
+.reCaptcha {
+  display: flex;
+  justify-content: center;
+  margin: 20px;
+}
+
+/* Primary Button */
+.primaryBtn {
+  width: 100%;
+  padding: 1rem;
+  background: linear-gradient(135deg, #1a5c1a 0%, #2d7a2d 100%);
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 4px 14px rgba(26, 92, 26, 0.3);
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0d3d0d 0%, #1a5c1a 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(26, 92, 26, 0.4);
+}
+
+.primaryBtn:focus-visible {
+  outline: 3px solid #1a5c1a;
+  outline-offset: 2px;
+}
+
+.primaryBtn:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Secondary/Outline Button */
+.secondaryBtn {
+  width: 100%;
+  padding: 1rem;
+  background: white;
+  color: #1f2937;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.secondaryBtn:hover:not(:disabled) {
+  border-color: #1a5c1a;
+  background: #f0fdf4;
+}
+
+.secondaryBtn:focus-visible {
+  outline: 3px solid #1a5c1a;
+  outline-offset: 2px;
+}
+
+.secondaryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* OAuth Buttons */
+.oauthSection {
+  margin-top: 1.5rem;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #d1d5db;
+}
+
+.divider span {
+  color: #4b5563;
+  font-size: 0.875rem;
+}
+
+.oauthButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Alert Messages */
+.alertMessage {
+  padding: 1rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.errorMessage {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.successMessage {
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.infoMessage {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.warningMessage {
+  background: #fef9c3;
+  color: #a16207;
+  border: 1px solid #fde047;
+}
+
+/* Links Section */
+.authLinks {
+  margin-top: 1.5rem;
+  text-align: center;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.authLinks p {
+  color: #374151;
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.authLink {
+  color: #1a5c1a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.authLink:hover {
+  text-decoration: underline;
+}
+
+.authLink:focus-visible {
+  outline: 3px solid #1a5c1a;
+  outline-offset: 2px;
+}
+
+.textLink {
+  background: none;
+  border: none;
+  color: #1a5c1a;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  font-size: inherit;
+}
+
+.textLink:hover {
+  text-decoration: underline;
+}
+
+.textLink:focus-visible {
+  outline: 3px solid #1a5c1a;
+  outline-offset: 2px;
+}
+
+/* 2FA Modal Styles */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+
+.modalContent {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 400px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.modalContent h2 {
+  color: #1f2937;
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+}
+
+.modalContent p {
+  color: #374151;
+  margin: 0 0 1.5rem;
+  font-size: 0.9375rem;
+}
+
+.twoFactorInput {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.5rem;
+  text-align: center;
+  letter-spacing: 0.5rem;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  margin-bottom: 1rem;
+  font-family: monospace;
+}
+
+.twoFactorInput:focus {
+  outline: none;
+  border-color: #1a5c1a;
+  box-shadow: 0 0 0 3px rgba(26, 92, 26, 0.15);
+}
+
+.backupCodeHint {
+  color: #4b5563;
+  font-size: 0.875rem;
+  margin: 1rem 0;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .authCard {
+    padding: 1.5rem;
+  }
+
+  .authHeader h1 {
+    font-size: 1.5rem;
+  }
+}
+
+/* ==================== Admin Setup Page Styles ==================== */
+
+.container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: linear-gradient(135deg, #faf8f5 0%, #f5f0e8 100%);
+}
+
+.subtitle {
+  color: #6b7280;
+  font-size: 0.95rem;
+  margin: 0.5rem 0 0;
+  text-align: center;
+}
+
+/* Progress Bar */
+.progressContainer {
+  margin-bottom: 2rem !important;
+}
+
+.progressBar {
+  width: 100%;
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, #1a5c1a 0%, #2d7a2d 100%);
+  transition: width 0.4s ease-in-out;
+}
+
+.progressSteps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+
+.step {
+  padding: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-align: center;
+  color: #9ca3af;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f9fafb;
+  transition: all 0.3s ease;
+}
+
+.step.active {
+  color: #1a5c1a;
+  border-color: #1a5c1a;
+  background: #f0fdf4;
+  font-weight: 600;
+}
+
+/* Form Styling */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form h2 {
+  font-size: 1.3rem;
+  color: #1f2937;
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.form > p {
+  color: #6b7280;
+  margin: 0 0 1rem;
+  font-size: 0.9375rem;
+}
+
+/* Password Strength Indicator */
+.passwordStrength {
+  margin-top: 0.75rem;
+}
+
+.strengthBar {
+  width: 100%;
+  height: 8px;
+  background: #e5e7eb;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 0.5rem;
+}
+
+.strengthFill {
+  height: 100%;
+  transition:
+    width 0.3s ease,
+    background-color 0.3s ease;
+  border-radius: 4px;
+}
+
+.strengthFill.weak {
+  width: 20%;
+  background: #ef4444;
+}
+
+.strengthFill.fair {
+  width: 40%;
+  background: #f97316;
+}
+
+.strengthFill.good {
+  width: 60%;
+  background: #eab308;
+}
+
+.strengthFill.strong {
+  width: 80%;
+  background: #84cc16;
+}
+
+.strengthFill.veryStrong {
+  width: 100%;
+  background: #22c55e;
+}
+
+.passwordStrength small {
+  display: block;
+  color: #6b7280;
+  font-size: 0.8125rem;
+  margin-top: 0.375rem;
+}
+
+/* QR Code Container */
+.qrContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  background: #f9fafb;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  margin: 1.5rem 0;
+}
+
+.qrCode {
+  background: white;
+  padding: 1rem;
+  border-radius: 8px;
+  border: 2px solid #e5e7eb;
+}
+
+.qrCode img {
+  display: block;
+  width: 200px;
+  height: 200px;
+}
+
+.secretKey {
+  width: 100%;
+  padding: 0.875rem 1rem;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-family: "Monaco", "Menlo", monospace;
+  font-size: 0.8125rem;
+  word-break: break-all;
+  color: #374151;
+  text-align: center;
+}
+
+/* Backup Codes Section */
+.backupCodesContainer {
+  background: #f0fdf4;
+  border: 2px solid #86efac;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.backupCodesTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #15803d;
+  margin: 0 0 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.backupCodesList {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.backupCode {
+  background: white;
+  padding: 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #d4d4d8;
+  font-family: "Monaco", "Menlo", monospace;
+  font-size: 0.8125rem;
+  text-align: center;
+  color: #374151;
+  word-break: break-all;
+}
+
+.backupCodesWarning {
+  color: #166534;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+.downloadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-size: 0.875rem;
+}
+
+.downloadBtn:hover {
+  background: #15803d;
+  transform: translateY(-1px);
+}
+
+/* Code Input */
+.codeInput {
+  width: 100%;
+  padding: 1rem;
+  font-size: 1.5rem;
+  text-align: center;
+  letter-spacing: 0.3rem;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  font-family: "Monaco", "Menlo", monospace;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.codeInput:focus {
+  outline: none;
+  border-color: #1a5c1a;
+  box-shadow: 0 0 0 3px rgba(26, 92, 26, 0.15);
+}
+
+.codeInput::placeholder {
+  color: #d1d5db;
+  letter-spacing: 0.1rem;
+}
+
+/* Completion Icon */
+.completionIcon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0fdf4;
+  border-radius: 50%;
+  font-size: 2rem;
+}
+
+/* Instructions Section */
+.instructions {
+  background: #eff6ff;
+  border-left: 4px solid #0369a1;
+  padding: 1rem;
+  border-radius: 6px;
+  margin: 1.5rem 0;
+}
+
+.instructions h3 {
+  margin: 0 0 0.5rem;
+  color: #0369a1;
+  font-size: 0.95rem;
+}
+
+.instructions ol,
+.instructions ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+  color: #1e40af;
+  font-size: 0.875rem;
+}
+
+.instructions li {
+  margin-bottom: 0.5rem;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .authCard {
+    max-width: 100%;
+  }
+
+  .progressSteps {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .backupCodesList {
+    grid-template-columns: 1fr;
+  }
+
+  .qrCode img {
+    width: 150px;
+    height: 150px;
+  }
+}
