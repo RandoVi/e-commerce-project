@@ -87,11 +87,13 @@ class BulkUploadWithFilesServiceIntegrationTest {
   @DisplayName("End-to-end JSON bulk upload with images creates products in database")
   void testJsonBulkUploadIntegration() throws IOException {
     // Arrange
+    byte[] largeImage = new byte[2048];
+    java.util.Arrays.fill(largeImage, (byte) 'a');
     MockMultipartFile imageFile = new MockMultipartFile(
         "images",
         "test1.jpg",
         "image/jpeg",
-        "fake image content".getBytes());
+        largeImage);
 
     long initialProductCount = productRepository.count();
 
@@ -113,7 +115,7 @@ class BulkUploadWithFilesServiceIntegrationTest {
     // Verify product details
     Product createdProduct = productRepository.findAll()
         .stream()
-        .filter(p -> p.getSku().equals("TEST-HEAD-001"))
+        .filter(p -> "TEST-HEAD-001".equals(p.getSku()))
         .findFirst()
         .orElse(null);
 
@@ -134,11 +136,13 @@ class BulkUploadWithFilesServiceIntegrationTest {
         "text/csv",
         validCsvPayload.getBytes());
 
+    byte[] largeImage2 = new byte[2048];
+    java.util.Arrays.fill(largeImage2, (byte) 'b');
     MockMultipartFile imageFile = new MockMultipartFile(
         "images",
         "test2.jpg",
         "image/jpeg",
-        "fake image content".getBytes());
+        largeImage2);
 
     long initialProductCount = productRepository.count();
 
@@ -146,6 +150,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
     BulkUploadResult result = bulkUploadWithFilesService.bulkUploadCsvWithFiles(
         csvFile,
         List.of(imageFile));
+
+    // Debug output for investigation
+    System.out.println("DEBUG bulk CSV -> total:" + result.getTotalRows() + " success:" + result.getSuccessCount()
+        + " fail:" + result.getFailureCount());
 
     // Assert
     assertNotNull(result);
@@ -159,7 +167,7 @@ class BulkUploadWithFilesServiceIntegrationTest {
     // Verify product details
     Product createdProduct = productRepository.findAll()
         .stream()
-        .filter(p -> p.getSku().equals("TEST-KBD-001"))
+        .filter(p -> "TEST-KBD-001".equals(p.getSku()))
         .findFirst()
         .orElse(null);
 
@@ -171,11 +179,13 @@ class BulkUploadWithFilesServiceIntegrationTest {
   @DisplayName("Bulk upload creates brands automatically")
   void testBrandAutoCreationIntegration() throws IOException {
     // Arrange
+    byte[] largeImage3 = new byte[2048];
+    java.util.Arrays.fill(largeImage3, (byte) 'c');
     MockMultipartFile imageFile = new MockMultipartFile(
         "images",
         "test1.jpg",
         "image/jpeg",
-        "fake image content".getBytes());
+        largeImage3);
 
     long initialBrandCount = brandRepository.count();
 
@@ -242,7 +252,7 @@ class BulkUploadWithFilesServiceIntegrationTest {
     // Verify product was created with existing brand
     Product createdProduct = productRepository.findAll()
         .stream()
-        .filter(p -> p.getSku().equals("EXISTING-BRAND-001"))
+        .filter(p -> "EXISTING-BRAND-001".equals(p.getSku()))
         .findFirst()
         .orElse(null);
 
@@ -271,12 +281,14 @@ class BulkUploadWithFilesServiceIntegrationTest {
         }
         """, testCategory.getId());
 
+    byte[] imgContent = new byte[2048];
+    java.util.Arrays.fill(imgContent, (byte) 'x');
     MockMultipartFile img1 = new MockMultipartFile("images", "img1.jpg", "image/jpeg",
-        "content1".getBytes());
+        imgContent);
     MockMultipartFile img2 = new MockMultipartFile("images", "img2.jpg", "image/jpeg",
-        "content2".getBytes());
+        imgContent);
     MockMultipartFile img3 = new MockMultipartFile("images", "img3.jpg", "image/jpeg",
-        "content3".getBytes());
+        imgContent);
 
     // Act
     BulkUploadResult result = bulkUploadWithFilesService.bulkUploadJsonWithFiles(

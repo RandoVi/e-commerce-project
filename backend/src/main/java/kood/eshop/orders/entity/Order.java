@@ -101,6 +101,8 @@ public class Order {
     // Notes
     private String customerNotes;
     private String adminNotes;
+    // Payment failure message (user-facing friendly message mapped from Stripe decline codes)
+    private String paymentFailureMessage;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private List<PaymentTransaction> paymentTransactions = new ArrayList<>();
@@ -110,6 +112,14 @@ public class Order {
         this.updatedAt = Instant.now();
         this.shippingAddress = null;
         this.billingAddress = null;
+    }
+
+    public String getPaymentFailureMessage() {
+        return paymentFailureMessage;
+    }
+
+    public void setPaymentFailureMessage(String paymentFailureMessage) {
+        this.paymentFailureMessage = paymentFailureMessage;
     }
 
     // Business methods

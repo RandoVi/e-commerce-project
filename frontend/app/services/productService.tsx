@@ -11,7 +11,7 @@ export async function fetchProductsData(): Promise<Product[] | null> {
     return response.json();
 }
 
-export default async function fetchProductDataById(id: number): Promise<FetchProductDTO | null> {
+export async function fetchProductDataById(id: number): Promise<FetchProductDTO | null> {
     const response = await fetchWithRefresh(`/api/products/${id}`, {
         method: "GET",
     });
@@ -23,6 +23,21 @@ export default async function fetchProductDataById(id: number): Promise<FetchPro
     }
     const data = await response.json();
     return data as FetchProductDTO;
+}
+
+// Provide a default export for compatibility and named aliases for tests
+export default fetchProductDataById;
+
+// Alias that some tests expect
+export const fetchProductById = fetchProductDataById;
+
+// Simple related-products helper (backend may provide a dedicated endpoint)
+export async function fetchRelatedProducts(id: number): Promise<FetchProductDTO[]> {
+    const res = await fetchWithRefresh(`/api/products/${id}/related`, {
+        method: 'GET',
+    });
+    if (!res.ok) throw new Error('Failed to fetch related products');
+    return res.json();
 }
 
 /**

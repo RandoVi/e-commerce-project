@@ -1,5 +1,6 @@
 "use client"
 import Link from "next/link";
+import Image from 'next/image';
 import styles from "./Footer.module.css"
 
 export default function Footer() {
@@ -10,7 +11,7 @@ export default function Footer() {
                 {/* Brand Section */}
                 <div className={styles.footerBrand}>
                     <div className={styles.logoContainer}>
-                        <img src="/camping-logo.svg" alt="Campers Inc" width="48" height="48" />
+                        <Image src="/camping-logo.svg" alt="Campers Inc" width={48} height={48} />
                         <span className={styles.brandName}>Campers Inc</span>
                     </div>
                     <p className={styles.brandDescription}>

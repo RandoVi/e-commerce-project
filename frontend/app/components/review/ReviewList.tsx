@@ -2,6 +2,7 @@
 import styles from './ReviewList.module.css';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import StarRating from './StarRating';
 import ReviewForm from './ReviewForm';
 import { fetchReviews, createReview, checkHasReviewed } from '../../services/reviewService';
@@ -222,11 +223,13 @@ export default function ReviewList({ productId, user }: ReviewListProps) {
               <div>
                 <div className={styles.reviewerName}>
                   {!review.anonymous ? (
-                    <img
+                    <Image
                       src={review.userProfilePicture || '/images/default-avatar.svg'}
                       alt={review.userName}
                       className={styles.avatar}
-                      onError={(e) => { (e.target as HTMLImageElement).src = '/images/default-avatar.svg'; }}
+                      width={40}
+                      height={40}
+                      style={{ borderRadius: '50%' }}
                     />
                   ) : null}
                   <span>
@@ -241,7 +244,7 @@ export default function ReviewList({ productId, user }: ReviewListProps) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 {review.productThumbnailUrl ? (
-                  <img src={review.productThumbnailUrl} alt={review.productName} className={styles.productThumb} />
+                  <Image src={review.productThumbnailUrl} alt={review.productName} className={styles.productThumb} width={40} height={40} />
                 ) : null}
                 <span className={styles.reviewDate} title={new Date(review.createdAt).toLocaleString()}>{formatDate(review.createdAt)}</span>
               </div>

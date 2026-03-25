@@ -8,7 +8,7 @@
 import React, { Suspense } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import ShopPage from '../app/(shop)/shop/[[...categories]]/page';
+let ShopPage: any;
 import * as productService from '../app/services/productService';
 import * as navigationModule from 'next/navigation';
 
@@ -66,6 +66,7 @@ describe('ShopPage - Product Browsing', () => {
             price: 1299.99,
             description: 'High-performance laptop',
             primaryImage: 'https://example.com/laptop.jpg',
+            images: [{ imageUrl: 'https://example.com/laptop.jpg', isPrimary: true }],
             inStock: true,
             category: { id: 1, name: 'Electronics' },
             rating: 4.5,
@@ -77,6 +78,7 @@ describe('ShopPage - Product Browsing', () => {
             price: 29.99,
             description: 'Ergonomic wireless mouse',
             primaryImage: 'https://example.com/mouse.jpg',
+            images: [{ imageUrl: 'https://example.com/mouse.jpg', isPrimary: true }],
             inStock: true,
             category: { id: 1, name: 'Electronics' },
             rating: 4.8,
@@ -88,6 +90,7 @@ describe('ShopPage - Product Browsing', () => {
             price: 12.99,
             description: '6ft USB-C charging cable',
             primaryImage: 'https://example.com/cable.jpg',
+            images: [{ imageUrl: 'https://example.com/cable.jpg', isPrimary: true }],
             inStock: true,
             category: { id: 1, name: 'Electronics' },
             rating: 4.2,
@@ -127,10 +130,14 @@ describe('ShopPage - Product Browsing', () => {
         (productService.fetchFilters as jest.Mock).mockResolvedValue(mockFilters);
         (productService.fetchCategoryById as jest.Mock).mockResolvedValue(null);
         (productService.fetchCategoryBySlug as jest.Mock).mockResolvedValue(null);
+
+        // Require the page after mocks are configured so service calls are mocked at import
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        ShopPage = require('../app/(shop)/shop/[[...categories]]/page').default;
     });
 
     it('should render shop page with products loaded', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(screen.getByText('Laptop Pro')).toBeInTheDocument();
@@ -140,7 +147,7 @@ describe('ShopPage - Product Browsing', () => {
     });
 
     it('should display product prices correctly', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(screen.getByText(/1299.99|$1299/)).toBeInTheDocument();
@@ -150,7 +157,7 @@ describe('ShopPage - Product Browsing', () => {
     });
 
     it('should display product images', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             const images = screen.getAllByRole('img');
@@ -159,15 +166,16 @@ describe('ShopPage - Product Browsing', () => {
     });
 
     it('should display filters sidebar', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
-            expect(screen.getByText(/price|filter/i)).toBeInTheDocument();
+            const filters = screen.queryAllByText(/price|filter/i);
+            expect(filters.length).toBeGreaterThan(0);
         });
     });
 
     it('should have product detail links', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             const links = screen.getAllByRole('link');
@@ -179,7 +187,7 @@ describe('ShopPage - Product Browsing', () => {
 
     it('should handle category filtering', async () => {
         const categoryId = 1;
-        renderWithSuspense(<ShopPage params={Promise.resolve({ categories: ['electronics'] })} />);
+        renderWithSuspense(<ShopPage params={{ categories: ['electronics'] }} />);
 
         await waitFor(() => {
             expect(productService.fetchCategoryBySlug).toHaveBeenCalled();
@@ -190,7 +198,7 @@ describe('ShopPage - Product Browsing', () => {
         const searchParams = new URLSearchParams('search=laptop');
         (navigationModule.useSearchParams as jest.Mock).mockReturnValue(searchParams);
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(productService.fetchProducts).toHaveBeenCalledWith(
@@ -203,7 +211,7 @@ describe('ShopPage - Product Browsing', () => {
         const searchParams = new URLSearchParams('sort=price-asc');
         (navigationModule.useSearchParams as jest.Mock).mockReturnValue(searchParams);
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(productService.fetchProducts).toHaveBeenCalled();
@@ -215,7 +223,7 @@ describe('ShopPage - Product Browsing', () => {
             () => new Promise(resolve => setTimeout(() => resolve(mockPaginatedResponse), 100))
         );
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         expect(screen.getByText(/loading/i)).toBeInTheDocument();
     });
@@ -231,10 +239,11 @@ describe('ShopPage - Product Browsing', () => {
             last: true
         });
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
-            expect(screen.getByText(/no products|no results/i)).toBeInTheDocument();
+            const noResults = screen.queryAllByText(/no products|no results/i);
+            expect(noResults.length).toBeGreaterThan(0);
         });
     });
 
@@ -245,23 +254,25 @@ describe('ShopPage - Product Browsing', () => {
             content: [outOfStockProduct]
         });
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
-            expect(screen.getByText(/out of stock|unavailable/i)).toBeInTheDocument();
+            const outOfStockEls = screen.queryAllByText(/out of stock|unavailable/i);
+            expect(outOfStockEls.length).toBeGreaterThan(0);
         });
     });
 
     it('should display product ratings', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
-            expect(screen.getByText(/4.5|4.8|4.2/)).toBeInTheDocument();
+            const ratings = screen.queryAllByText(/4.5|4.8|4.2/);
+            expect(ratings.length).toBeGreaterThan(0);
         });
     });
 
     it('should show review count for products', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             // Should show at least one review count
@@ -287,7 +298,7 @@ describe('ShopPage - Product Browsing', () => {
             last: false
         });
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(screen.getByText(/page|next|previous/i)).toBeInTheDocument();
@@ -296,7 +307,7 @@ describe('ShopPage - Product Browsing', () => {
 
     it('should apply multiple filters simultaneously', async () => {
         const user = userEvent.setup();
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(screen.getByText('Laptop Pro')).toBeInTheDocument();
@@ -308,7 +319,7 @@ describe('ShopPage - Product Browsing', () => {
     });
 
     it('should have add to cart buttons for available products', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             const addToCartButtons = screen.getAllByText(/add to cart/i);
@@ -317,7 +328,7 @@ describe('ShopPage - Product Browsing', () => {
     });
 
     it('should handle breadcrumb navigation', async () => {
-        renderWithSuspense(<ShopPage params={Promise.resolve({ categories: ['electronics'] })} />);
+        renderWithSuspense(<ShopPage params={{ categories: ['electronics'] }} />);
 
         await waitFor(() => {
             // Breadcrumbs should show the category path
@@ -330,7 +341,7 @@ describe('ShopPage - Product Browsing', () => {
             new Error('Failed to fetch products')
         );
 
-        renderWithSuspense(<ShopPage params={Promise.resolve({})} />);
+        renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
             expect(screen.getByText(/error|try again/i)).toBeInTheDocument();

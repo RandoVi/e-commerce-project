@@ -1,4 +1,5 @@
 import styles from "./ArticleFeatureSection.module.css";
+import Link from 'next/link';
 
 export default function ArticleFeatureSection() {
   return (
@@ -9,9 +10,9 @@ export default function ArticleFeatureSection() {
       <p className={styles.description}>
         Planning your next adventure? Discover what seasoned campers always pack—from tents to cookware. Our 2026 guide covers the must-haves and why they matter.
       </p>
-      <a href="/tips" className={styles.link}>
+      <Link href="/tips" className={styles.link}>
         Read Article
-      </a>
+      </Link>
     </section>
   );
 }

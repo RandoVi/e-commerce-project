@@ -46,6 +46,7 @@ export default function Account() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
+   
   useEffect(() => {
     async function fetchData() {
       try {
@@ -62,7 +63,7 @@ export default function Account() {
       }
     }
     fetchData();
-  }, []);
+  }, [router]);
 
   // Per-field save handlers
   const handleFieldSave = async (field: keyof User) => {

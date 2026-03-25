@@ -1,6 +1,7 @@
 "use client"
 
 import styles from "./TwoFactorModal.module.css"
+import Image from 'next/image'
 
 export default function TwoFactorSetupModal({
   setupData,
@@ -28,10 +29,12 @@ export default function TwoFactorSetupModal({
             <p>Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.)</p>
 
             <div className={styles.qrCodeContainer}>
-              <img
+              <Image
                 src={`data:image/png;base64,${setupData.qrCodeUri}`}
                 alt="2FA QR Code"
                 className={styles.qrCode}
+                width={160}
+                height={160}
               />
             </div>
 

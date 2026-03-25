@@ -1,7 +1,13 @@
 #!/bin/bash
 # Run consolidated tests for both frontend and backend, displaying detailed results
 # Provides comprehensive test statistics and detailed output analysis
-# Usage: ./test-all.sh [backend|frontend|all]
+# Usage: ./test-all.sh [backend|frontend|all|unit]
+#
+# Modes:
+#  unit      - run unit tests for backend (mvn test) and frontend (jest)
+#  backend   - run backend unit + integration tests (mvn verify)
+#  frontend  - run frontend tests only
+#  all       - run backend unit tests and frontend tests (default)
 
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -78,8 +84,14 @@ print_divider() {
 run_backend_tests() {
 	print_section "Running backend tests (Maven)"
 	pushd "$BACKEND_DIR" > /dev/null
+	# Choose mvn goal depending on BACKEND_RUN_MODE
+	if [ "$BACKEND_RUN_MODE" = "verify" ]; then
+		MVN_CMD=(mvn verify)
+	else
+		MVN_CMD=(mvn test)
+	fi
 	# Capture Maven output
-	mvn test | tee backend-test-output.log
+	"${MVN_CMD[@]}" | tee backend-test-output.log
 	local status=${PIPESTATUS[0]}
 	# Parse results
 	BACKEND_TOTAL_TESTS=$(grep -Eo 'Tests run: [0-9]+' backend-test-output.log | awk '{sum+=$3} END{print sum+0}')
@@ -87,6 +99,20 @@ run_backend_tests() {
 	BACKEND_ERRORS=$(grep -Eo 'Errors: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
 	BACKEND_SKIPPED=$(grep -Eo 'Skipped: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
 	BACKEND_FAILED_TESTS=$(awk '/Failed tests:/{flag=1;next}/^$/{flag=0}flag' backend-test-output.log | tr -d '\r')
+
+	# Collect backend test source files (to double-check what's available)
+	if [ -d src/test/java ]; then
+		BACKEND_TEST_FILES=$(find src/test/java -type f -name '*Test*.java' -print 2>/dev/null | sed 's|^src/test/java/||')
+	else
+		BACKEND_TEST_FILES=""
+	fi
+
+	# Collect surefire-reports executed testcases (if present)
+	if [ -d target/surefire-reports ]; then
+		BACKEND_TESTS_EXECUTED=$(grep -h "<testcase" target/surefire-reports/*.xml 2>/dev/null | sed -n 's/.*classname="\([^"]*\)".*/\1/p' | sort -u)
+	else
+		BACKEND_TESTS_EXECUTED=""
+	fi
 	popd > /dev/null
 	if [ $status -eq 0 ]; then
 		print_success "Backend tests passed"
@@ -111,6 +137,12 @@ run_frontend_tests() {
 	FRONTEND_FAILED=$(grep -Eo 'Tests: +[0-9]+ failed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
 	FRONTEND_PASSED=$(grep -Eo 'Tests: +[0-9]+ passed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
 	FRONTEND_FAILED_TESTS=$(awk '/Test Suites:.*failed/{flag=1;next}/^$/{flag=0}flag' "$PROJECT_DIR/frontend-test-output.log" | tr -d '\r')
+
+	# Collect frontend test files available (to double-check what's available)
+	FRONTEND_TEST_FILES=$(find "$FRONTEND_DIR" -type f \( -name '*.test.*' -o -name '*.spec.*' \) -print 2>/dev/null | sed "s|$FRONTEND_DIR/||")
+
+	# Try to collect tests mentioned in Jest output (if any)
+	FRONTEND_TESTS_MENTIONED=$(grep -Eo "^\s*● .*" "$PROJECT_DIR/frontend-test-output.log" 2>/dev/null | sed 's/^\s*● //g' | sort -u)
 	if [ $status -eq 0 ]; then
 		print_success "Frontend tests passed"
 	else
@@ -137,12 +169,91 @@ print_summary() {
 
 main() {
 	print_header "I Love Shopping — Full Test Suite"
-	run_backend_tests
-	backend_status=$?
+
+	# Determine run mode from first arg
+	# Default: run backend unit tests and frontend tests
+	RUN_BACKEND=true
+	RUN_FRONTEND=true
+	BACKEND_RUN_MODE="test"  # 'test' -> mvn test, 'verify' -> mvn verify
+
+	case "$1" in
+		unit)
+			BACKEND_RUN_MODE="test"
+			RUN_BACKEND=true
+			RUN_FRONTEND=true
+			;;
+		backend)
+			BACKEND_RUN_MODE="verify"
+			RUN_BACKEND=true
+			RUN_FRONTEND=false
+			;;
+		backend-unit)
+			BACKEND_RUN_MODE="test"
+			RUN_BACKEND=true
+			RUN_FRONTEND=false
+			;;
+		frontend)
+			RUN_BACKEND=false
+			RUN_FRONTEND=true
+			;;
+		all|"")
+			BACKEND_RUN_MODE="test"
+			RUN_BACKEND=true
+			RUN_FRONTEND=true
+			;;
+		*)
+			print_warning "Unknown mode '$1'"
+			echo "Usage: $0 [unit|backend|backend-unit|frontend|all]"
+			exit 2
+			;;
+	esac
+
+	if [ "$RUN_BACKEND" = true ]; then
+		run_backend_tests
+		backend_status=$?
+	else
+		backend_status=0
+	fi
 	print_divider
-	run_frontend_tests
-	frontend_status=$?
+	if [ "$RUN_FRONTEND" = true ]; then
+		run_frontend_tests
+		frontend_status=$?
+	else
+		frontend_status=0
+	fi
 	print_divider
+
+	# Print discovered/available test files right before the summary so user can double-check
+	print_section "Discovered test files"
+	print_info "Backend test source files (src/test/java):"
+	if [ -n "$BACKEND_TEST_FILES" ]; then
+		while IFS= read -r f; do
+			print_detail "$f"
+		done <<< "$BACKEND_TEST_FILES"
+	else
+		print_warning "No backend test source files found."
+	fi
+	if [ -n "$BACKEND_TESTS_EXECUTED" ]; then
+		print_info "Backend testcases recorded by surefire-reports (executed):"
+		while IFS= read -r f; do
+			print_detail "$f"
+		done <<< "$BACKEND_TESTS_EXECUTED"
+	fi
+
+	print_info "Frontend test files (project):"
+	if [ -n "$FRONTEND_TEST_FILES" ]; then
+		while IFS= read -r f; do
+			print_detail "$f"
+		done <<< "$FRONTEND_TEST_FILES"
+	else
+		print_warning "No frontend test files found."
+	fi
+	if [ -n "$FRONTEND_TESTS_MENTIONED" ]; then
+		print_info "Frontend tests mentioned in Jest output (if any):"
+		while IFS= read -r f; do
+			print_detail "$f"
+		done <<< "$FRONTEND_TESTS_MENTIONED"
+	fi
 	print_summary
 	if [ $backend_status -eq 0 ] && [ $frontend_status -eq 0 ]; then
 		print_success "All tests passed!"

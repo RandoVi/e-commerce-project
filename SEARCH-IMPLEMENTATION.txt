@@ -1,0 +1,93 @@
+Audit Report — Search Implementation (refactor of SEARCH-IMPLEMENTATION.txt)
+
+Scope:
+
+Audit of how search is implemented in this codebase and what the database structure looks like, based on the project's documentation
+and referenced files. No recommendations included.
+Files reviewed (references):
+
+Product search logic: ProductSpecifications.java
+Product controller / endpoints: ProductController.java
+Frontend search UI: SearchBar.tsx
+Frontend product fetch/service: productService.tsx
+Original document (refactored): SEARCH-IMPLEMENTATION.txt:1-179
+1) Implementation summary (what the code currently does)
+
+Backend search is implemented using JPA Criteria (Specifications). The central routine is ProductSpecifications.searchByKeyword(...), which:
+Builds an OR of LIKE predicates across multiple fields (lowercased comparisons).
+Joins related entities (product types / categories / brand) as needed and applies LIKE to their names.
+Produces a JPA Specification used by repository queries to filter products.
+Controller exposes HTTP endpoints consumed by the frontend (search and suggestion endpoints observed in
+frontend calls: /api/products/search and /api/products/suggest), implemented in ProductController.
+Frontend UI (SearchBar.tsx) calls the backend suggestion endpoint for live suggestions and calls the
+search endpoint for full results. The frontend expects the same DTO shape the existing endpoints
+return (so switching endpoints would aim to preserve contract).
+2) Database / entity structure (observed from code and docs)
+
+Core searchable fields (present on the Product entity or reachable via joins):
+name (product name)
+description (product description)
+Brand name (brand.name join)
+Category name (category.name join)
+Product type names (joined collection of types)
+Relations: Product has associations to Brand, Category, and to one-or-more Type entities (joined in search
+to include type names in keyword matching).
+Persistent storage: conventional relational schema (Postgres likely used by project; specific table columns
+inferred from entities above). The repository code relies on JPA mapping rather than explicit SQL schema in the audit document.
+3) Query mechanics and behavior (how search works in detail)
+
+Tokenization / normalization: user input is lower-cased by the Specification builder; searches use LIKE patterns
+with % wildcards (case-insensitive via lowercasing). No language-aware tokenization or stemming is applied at the database level.
+Predicate construction: for each searchable field the Specification creates cb.like(cb.lower(field), '%' ||
+keyword || '%') and combines these with OR. For multi-word queries, either the same single string is used for
+each field or the calling code splits terms before building predicates (the document notes searchByKeyword(...)
+builds an OR across fields—specific token-splitting behavior depends on that method's implementation).
+Joins: the Specification performs joins to related entities (brand, category, types) and applies LIKE to their
+name attributes so keyword hits in related entity names match products.
+Sorting / ranking: no built-in relevance ranking is produced. Results are returned unordered unless the
+controller or caller applies explicit sorting after the Specification. There is no ts_rank or similar scoring.
+Pagination: current code uses standard repository pagination (LIMIT/OFFSET) when requested by controllers;
+deep pagination or cursor/keyset behavior is not implemented in the described approach.
+4) Features supported / not supported (explicit)
+
+Supported (current):
+Case-insensitive substring matching across product fields and joined relation names via LIKE '%term%'.
+Suggestion endpoint usage on frontend (calls /api/products/suggest), but implementation likely mirrors 
+the same LIKE-based filtering (implementation not explicitly shown in the audited excerpt).
+Use of existing JPA and repository layers for filters and paging.
+Not supported (current / absent):
+No full-text search with stemming, stop-word handling, or language-specific tokenization.
+No native relevance scoring or rank returned from the DB (no ts_rank_cd or equivalent).
+No built-in highlighting/snippets (e.g., ts_headline), no phrase/proximity queries.
+No typo-tolerant fuzzy matching (no trigram / pg_trgm usage within the implemented approach).
+No maintained tsvector column or DB trigger to keep vectors in sync (no database-side full-text index maintained by code shown).
+5) Indexing and performance characteristics (observations from implementation)
+
+LIKE '%term%' patterns do not benefit from standard B-tree indexes; they require trigram or specialized indexes to
+perform well at scale. The current approach will scan or perform less effective index use unless the DB has trigram
+indexes (no evidence of such indexes in current implementation).
+Joins to related tables (brand/category/types) increase query complexity and can add cost when those relations are large or unindexed.
+Combining OR across many fields inflates the predicate complexity and can result in table or index scans; performance
+will degrade as product volume grows without DB-level full-text support or trigram indexing.
+6) Integration points and contract details
+
+Frontend calls: SearchBar.tsx → /api/products/suggest?query=... (suggestions), product service → /api/products/search?... (search results).
+Those endpoints are implemented in ProductController.
+DTO shape: frontend expects DTOs returned from the existing endpoints; the backend currently returns repository-mapped DTOs or entities
+serialized to JSON (the exact DTO class names and fields are in controller/repository code).
+7) Gaps / facts found (audit-style statements, no recommendations)
+
+The implemented search is JPA Specification + LIKE across fields and joins.
+The implementation lacks database-level full-text indexing and scoring artifacts (no tsvector, ts_rank, or trigram indexes are
+present in the described code excerpt).
+Suggestion/autocomplete calls exist in the frontend; their backend implementation is not explicitly shown in the audited snippet,
+but the overall codebase uses the same JPA-based mechanisms for search.
+There is no evidence in the provided excerpts of highlighting/snippet generation or advanced query operators (phrase, proximity,
+boolean operators) at the DB layer.
+8) Traceable locations to verify in-code (where to inspect to confirm behavior)
+
+ProductSpecifications.searchByKeyword(...) — builds the LIKE predicates and joins. See ProductSpecifications.java
+ProductController — exposes search and suggest endpoints that the frontend calls. See ProductController.java
+Frontend usage points: SearchBar.tsx and productService.tsx
+— End of audit report.
+

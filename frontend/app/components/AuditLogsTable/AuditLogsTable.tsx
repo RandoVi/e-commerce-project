@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { getAuditLogs } from "../../services/authService";
 import styles from "../../../styles/pages.module.css";
 
@@ -26,11 +26,7 @@ export default function AuditLogsTable({ userId, title = "Audit Logs" }: AuditLo
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        loadAuditLogs();
-    }, [userId]);
-
-    const loadAuditLogs = async () => {
+    const loadAuditLogs = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -42,7 +38,11 @@ export default function AuditLogsTable({ userId, title = "Audit Logs" }: AuditLo
         } finally {
             setLoading(false);
         }
-    };
+    }, [userId]);
+
+    useEffect(() => {
+        loadAuditLogs();
+    }, [loadAuditLogs]);
 
     const formatDate = (timestamp: string) => {
         return new Date(timestamp).toLocaleString();

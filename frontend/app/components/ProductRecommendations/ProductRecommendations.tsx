@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRecommendations, RecommendedProduct } from '../../hooks/useRecommendations';
 import { useAddToCart } from '../../hooks/useAddToCart';
 import styles from './ProductRecommendations.module.css';
@@ -98,7 +99,7 @@ export const ProductRecommendations: React.FC<ProductRecommendationsProps> = ({
         };
 
         fetchRecommendations();
-    }, [type, productId, userId, cartProductIds, limit]);
+    }, [type, productId, userId, cartProductIds, limit, getProductRecommendations, getCartRecommendations, getUserHistoryRecommendations, getTrendingRecommendations]);
 
     // Default title based on type
     const displayTitle = title || {
@@ -159,14 +160,13 @@ export const ProductRecommendations: React.FC<ProductRecommendationsProps> = ({
                             <div className={styles.card}>
                                 {/* Product Image */}
                                 <div className={styles.imageContainer}>
-                                    <img
+                                    <Image
                                         src={product.imageUrl}
                                         alt={product.name}
                                         className={styles.image}
-                                        onError={(e) => {
-                                            (e.target as HTMLImageElement).src =
-                                                '/images/placeholder-product.png';
-                                        }}
+                                        width={220}
+                                        height={220}
+                                        style={{ objectFit: 'cover' }}
                                     />
 
                                     {/* Recommendation Badge */}

@@ -138,7 +138,7 @@ public class twoFactorAuthControllerTests {
                         Map<String, String> payload = new HashMap<>();
                         payload.put("code", "123test456");
 
-                        doNothing().when(authService).verify2FASetup(any(HttpServletRequest.class), anyMap());
+                        when(authService.verify2FASetup(any(HttpServletRequest.class), anyMap())).thenReturn(true);
 
                         mockMvc.perform(post("/api/2fa/setup/verify")
                                         .contentType(MediaType.APPLICATION_JSON)
@@ -155,8 +155,8 @@ public class twoFactorAuthControllerTests {
                         Map<String, String> payload = new HashMap<>();
                         payload.put("code", "111");
 
-                        doThrow(new AuthenticationException("Invalid verification code.")).when(authService)
-                                        .verify2FASetup(any(HttpServletRequest.class), anyMap());
+                        when(authService.verify2FASetup(any(HttpServletRequest.class), anyMap()))
+                                        .thenThrow(new AuthenticationException("Invalid verification code."));
 
                         mockMvc.perform(post("/api/2fa/setup/verify")
                                         .contentType(MediaType.APPLICATION_JSON)
@@ -173,8 +173,8 @@ public class twoFactorAuthControllerTests {
                         Map<String, String> payload = new HashMap<>();
                         payload.put("code", null);
 
-                        doThrow(new IllegalArgumentException("Verification code is missing.")).when(authService)
-                                        .verify2FASetup(any(HttpServletRequest.class), anyMap());
+                        when(authService.verify2FASetup(any(HttpServletRequest.class), anyMap()))
+                                        .thenThrow(new IllegalArgumentException("Verification code is missing."));
 
                         mockMvc.perform(post("/api/2fa/setup/verify")
                                         .contentType(MediaType.APPLICATION_JSON)
@@ -269,6 +269,26 @@ public class twoFactorAuthControllerTests {
                                         .content(Objects.requireNonNull(objectMapper.writeValueAsString(payload))))
                                         .andExpect(status().isBadRequest())
                                         .andExpect(jsonPath("$.error").exists());
+
+                        verify(authService, times(1)).verify2FAAndCompleteLogin(any(HttpServletRequest.class), anyMap(),
+                                        any(HttpServletResponse.class));
+                }
+
+                @Test
+                @DisplayName("Should return 401 when backup code already used")
+                void login2FA_BackupCodeAlreadyUsed() throws Exception {
+                        Map<String, String> payload = new HashMap<>();
+                        payload.put("code", "backup-123");
+
+                        doThrow(new AuthenticationException("Backup code already used")).when(authService)
+                                        .verify2FAAndCompleteLogin(any(HttpServletRequest.class), anyMap(),
+                                                        any(HttpServletResponse.class));
+
+                        mockMvc.perform(post("/api/2fa/login/verify")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(Objects.requireNonNull(objectMapper.writeValueAsString(payload))))
+                                        .andExpect(status().isUnauthorized())
+                                        .andExpect(jsonPath("$.error").value("Backup code already used"));
 
                         verify(authService, times(1)).verify2FAAndCompleteLogin(any(HttpServletRequest.class), anyMap(),
                                         any(HttpServletResponse.class));

@@ -21,7 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import kood.eshop.admin.dto.uploading.BulkProductUploadRequest;
 import kood.eshop.admin.dto.uploading.BulkProductUploadRow;
 import kood.eshop.admin.dto.uploading.BulkUploadResult;
 import kood.eshop.product.entity.Product;
@@ -74,17 +73,86 @@ public class BulkUploadWithFilesService {
         // Step 1: Upload all image files
         Map<String, String> filenameToUrlMap = uploadImageFiles(imageFiles);
 
-        // Step 2: Parse JSON product data
-        BulkProductUploadRequest request = objectMapper.readValue(
-                productsJson,
-                BulkProductUploadRequest.class);
+        // Step 2: Parse JSON product data (lenient per-row parsing)
+        List<BulkProductUploadRow> products = parseJsonContent(productsJson);
 
-        if (request.getProducts() == null || request.getProducts().isEmpty()) {
+        if (products == null || products.isEmpty()) {
             return new BulkUploadResult(0, 0, 0, new ArrayList<>());
         }
 
         // Step 3: Process products with image file references
-        return processProductsWithImages(request.getProducts(), filenameToUrlMap);
+        return processProductsWithImages(products, filenameToUrlMap);
+    }
+
+    /**
+     * Leniently parse JSON product payload into rows, handling invalid numbers
+     * per-row
+     */
+    private List<BulkProductUploadRow> parseJsonContent(String productsJson) throws IOException {
+        List<BulkProductUploadRow> rows = new ArrayList<>();
+
+        com.fasterxml.jackson.databind.JsonNode root = objectMapper.readTree(productsJson);
+        com.fasterxml.jackson.databind.JsonNode productsNode = root.path("products");
+        if (!productsNode.isArray()) {
+            return rows;
+        }
+
+        for (com.fasterxml.jackson.databind.JsonNode node : productsNode) {
+            try {
+                BulkProductUploadRow row = new BulkProductUploadRow();
+
+                String name = node.path("name").asText(null);
+                if (name == null || name.isBlank()) {
+                    continue; // skip rows without required name
+                }
+                row.setName(name);
+
+                row.setDescription(node.path("description").asText(null));
+
+                String priceStr = node.path("price").asText(null);
+                try {
+                    row.setPrice(priceStr != null ? new BigDecimal(priceStr) : null);
+                } catch (NumberFormatException e) {
+                    row.setPrice(null);
+                }
+
+                String qtyStr = node.path("quantity").asText(null);
+                try {
+                    row.setQuantity(qtyStr != null ? Integer.parseInt(qtyStr) : null);
+                } catch (NumberFormatException e) {
+                    row.setQuantity(null);
+                }
+
+                row.setSku(node.path("sku").asText(null));
+
+                String catStr = node.path("categoryId").asText(null);
+                try {
+                    if (catStr != null && !catStr.isBlank()) {
+                        row.setCategoryId(Long.parseLong(catStr));
+                    }
+                } catch (NumberFormatException e) {
+                    // ignore invalid category id
+                }
+
+                row.setBrand(node.path("brand").asText(null));
+
+                com.fasterxml.jackson.databind.JsonNode imagesNode = node.path("imageFilenames");
+                if (imagesNode.isArray()) {
+                    List<String> imgs = new ArrayList<>();
+                    for (com.fasterxml.jackson.databind.JsonNode img : imagesNode) {
+                        imgs.add(img.asText());
+                    }
+                    row.setImageFilenames(imgs);
+                }
+
+                rows.add(row);
+            } catch (Exception e) {
+                // skip malformed rows
+                continue;
+            }
+        }
+
+        return rows;
     }
 
     /**
@@ -153,6 +221,7 @@ public class BulkUploadWithFilesService {
 
         List<BulkUploadResult.RowResult> results = new ArrayList<>();
         List<Product> productsToSave = new ArrayList<>();
+        List<BulkProductUploadRow> validOriginalRows = new ArrayList<>();
 
         int rowNumber = 1;
         for (BulkProductUploadRow row : products) {
@@ -190,6 +259,7 @@ public class BulkUploadWithFilesService {
                 }
 
                 productsToSave.add(product);
+                validOriginalRows.add(row);
 
             } catch (Exception e) {
                 results.add(BulkUploadResult.RowResult.failure(
@@ -203,13 +273,14 @@ public class BulkUploadWithFilesService {
         // Save all valid products (images will be saved via cascading)
         List<Product> savedProducts = new ArrayList<>();
         if (!productsToSave.isEmpty()) {
+            // Debug: log counts to help diagnose test issues
+            System.out.println("DEBUG parse: totalRows=" + products.size() + " validToSave=" + productsToSave.size());
             savedProducts = productRepository.saveAll(productsToSave);
 
-            // Build success results for saved products
+            // Build success results for saved products using corresponding original rows
             for (int i = 0; i < savedProducts.size(); i++) {
                 Product savedProduct = savedProducts.get(i);
-                // Use original row number from products list
-                BulkProductUploadRow originalRow = products.get(i);
+                BulkProductUploadRow originalRow = validOriginalRows.get(i);
 
                 results.add(BulkUploadResult.RowResult.success(
                         i + 1,
@@ -289,17 +360,17 @@ public class BulkUploadWithFilesService {
                     // Parse price from string
                     try {
                         String priceStr = getSafeValue(record, "price");
-                        row.setPrice(priceStr != null ? new BigDecimal(priceStr) : BigDecimal.ZERO);
+                        row.setPrice(priceStr != null ? new BigDecimal(priceStr) : null);
                     } catch (NumberFormatException e) {
-                        row.setPrice(BigDecimal.ZERO);
+                        row.setPrice(null);
                     }
 
                     // Parse quantity from string
                     try {
                         String qtStr = getSafeValue(record, "quantity");
-                        row.setQuantity(qtStr != null ? Integer.parseInt(qtStr) : 0);
+                        row.setQuantity(qtStr != null ? Integer.parseInt(qtStr) : null);
                     } catch (NumberFormatException e) {
-                        row.setQuantity(0);
+                        row.setQuantity(null);
                     }
 
                     row.setSku(getSafeValue(record, "sku"));

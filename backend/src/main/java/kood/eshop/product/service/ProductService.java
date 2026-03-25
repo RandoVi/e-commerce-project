@@ -260,7 +260,7 @@ public class ProductService {
      * Internal cached method that returns all matching products as a list
      * Results are cached in Redis for efficiency
      */
-    @Cacheable(value = "product-search", key = "T(java.lang.String).format('search:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #type ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
+    @Cacheable(value = "product-search", key = "T(String).format('search:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #type ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
     @Transactional(readOnly = true)
     private List<FetchProductDTO> findProductsInternal(String search,
             Long categoryId,

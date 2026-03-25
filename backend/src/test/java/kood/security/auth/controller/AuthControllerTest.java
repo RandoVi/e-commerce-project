@@ -179,16 +179,13 @@ class AuthControllerTest {
         @Test
         @DisplayName("Should successfully logout user")
         void logoutUser_Success() throws Exception {
-                when(jwtService.extractTokenFromCookie(any(), eq("access_token")))
-                                .thenReturn("access_token_123");
-                doNothing().when(authService).logoutUser(anyString());
-                doNothing().when(jwtService).clearAllTokenCookies(any());
+                when(authService.handleLogout(any(), any())).thenReturn(true);
 
                 mockMvc.perform(post("/api/auth/logout"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.message").value("Logged out successfully"));
 
-                verify(jwtService).clearAllTokenCookies(any());
+                verify(authService).handleLogout(any(), any());
         }
 
         @Test

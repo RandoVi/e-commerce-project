@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, use, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 import styles from "../../../../styles/shop.module.css"
@@ -20,9 +20,20 @@ export default function ShopPage({ params }: { params: Promise<{ categories?: st
   );
 }
 
-function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> }) {
-  const { categories: categoriesParam } = use(params);
-  const categories = categoriesParam ?? [];
+function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> | { categories?: string[] } }) {
+  const [resolvedParams, setResolvedParams] = useState<{ categories?: string[] } | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    if (params && typeof (params as any).then === 'function') {
+      (params as Promise<{ categories?: string[] }>).then(p => { if (mounted) setResolvedParams(p); }).catch(() => { if (mounted) setResolvedParams(null); });
+    } else {
+      setResolvedParams(params as { categories?: string[] });
+    }
+    return () => { mounted = false };
+  }, [params]);
+
+  const categories = resolvedParams?.categories ?? [];
+
   const [products, setProducts] = useState<Page<FetchProductDTO>>();
   const [filters, setFilters] = useState<FilterOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +49,8 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
   const searchQuery = searchParams.get("search") || "";
   const sortBy = searchParams.get("sort") || "featured";
   const categoryParam = categories[0] ?? "";
+
+
 
   // Resolve category parameter (ID or slug) to category ID
   useEffect(() => {
@@ -142,11 +155,15 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
     } finally {
       setLoading(false);
     }
-  }, [categoryId, categoryResolved, searchQuery, searchParamsString]);
+  }, [categoryId, categoryResolved, searchQuery, searchParams]);
 
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  if (!resolvedParams) {
+    return <ShopPageSkeleton />;
+  }
 
   const appliedFilters = Object.fromEntries(searchParams.entries());
 
@@ -354,7 +371,7 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
 
             {!products && (
               <div className={styles.errorState}>
-                <p>Could not retrieve product data</p>
+                <p>Error fetching products. Please try again.</p>
               </div>
             )}
           </div>

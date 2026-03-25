@@ -6,7 +6,11 @@
     "frontend": "cd frontend && pnpm dev",
     "dev": "docker-compose up backend postgres rabbitmq redis mailpit -d && cd frontend && pnpm dev",
     "setup": "bash scripts/local-dev-setup.sh",
-    "stop": "docker-compose down"
+    "stop": "docker-compose down",
+    "test:unit": "bash scripts/test-all.sh unit",
+    "test:backend": "bash scripts/test-all.sh backend",
+    "test:frontend": "bash scripts/test-all.sh frontend",
+    "test:all": "bash scripts/test-all.sh all"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

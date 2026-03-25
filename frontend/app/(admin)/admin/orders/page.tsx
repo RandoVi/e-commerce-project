@@ -2,6 +2,7 @@
 import styles from './page.module.css';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { fetchWithRefresh } from '../../../services/fetchWithRefresh';
 
 interface OrderItem {
@@ -393,7 +394,7 @@ export default function AdminOrdersPage() {
                           {detailOrder.items.map(item => (
                             <div key={item.id} className={styles.modalItem}>
                               {item.imageUrl && (
-                                <img src={item.imageUrl} alt={item.productName} className={styles.modalItemImg} />
+                                <Image src={item.imageUrl} alt={item.productName} className={styles.modalItemImg} width={56} height={56} style={{ objectFit: 'cover' }} />
                               )}
                               <div className={styles.modalItemInfo}>
                                 <span className={styles.modalItemName}>{item.productName}</span>

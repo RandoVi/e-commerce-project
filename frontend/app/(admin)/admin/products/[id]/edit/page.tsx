@@ -1,7 +1,7 @@
 'use client';
 
 import styles from './page.module.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { fetchWithRefresh } from '../../../../../services/fetchWithRefresh';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -30,13 +30,10 @@ export default function EditProductPage() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (id) {
-            fetchProduct();
-        }
-    }, [id]);
-
-    const fetchProduct = async () => {
+     
+    const fetchProduct = useCallback(async () => {
+        if (!id) return;
+        setLoading(true);
         try {
             const res = await fetchWithRefresh(`/api/products/${id}`);
             if (res.ok) {
@@ -61,7 +58,11 @@ export default function EditProductPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [id]);
+
+    useEffect(() => {
+        if (id) fetchProduct();
+    }, [id, fetchProduct]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -346,7 +347,7 @@ export default function EditProductPage() {
                         <div className={styles.imageGrid}>
                             {newImagePreviews.map((url, index) => (
                                 <div key={index} className={styles.imageItem}>
-                                    <img src={url} alt={`Preview ${index}`} className={styles.previewImage} />
+                                    <Image src={url} alt={`Preview ${index}`} width={100} height={100} className={styles.previewImage} />
                                     <button
                                         type="button"
                                         onClick={() => removeNewImage(index)}

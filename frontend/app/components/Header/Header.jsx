@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from 'next/image';
 import { useRouter } from "next/navigation";
 import { getCart } from "../../services/cartService";
 import CartPreview from "../CartPreview/CartPreview";
@@ -67,7 +68,7 @@ export default function Header({
                 <div className = {styles.leftCenterNav}>
                     <button className={styles.homeButton}>
                         <Link href="/">
-                        <img src={"/camping-logo.svg"} alt="Campers Inc logo" width="50" height="50"></img>
+                        <Image src={"/camping-logo.svg"} alt="Campers Inc logo" width={50} height={50} />
                         </Link>
                         <Link href="/">
                         <div className={styles.homeButtonText}>
@@ -102,7 +103,7 @@ export default function Header({
                         onMouseLeave={() => setShowCartPreview(false)}>
                             <Link href="/cart">
                                 <button className={styles.cartButton}>
-                                    <img src={"/cart_icon.png"} alt="Cart icon" width="28" height="28"></img>
+                                    <Image src={"/cart_icon.png"} alt="Cart icon" width={28} height={28} />
                                     Cart
                                     {cartCount > 0 && (
                                         <span className={styles.cartBadge}>{cartCount}</span>

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import Image from 'next/image';
 import styles from './CartPreview.module.css';
 
 /**
@@ -83,13 +84,13 @@ export const CartPreview: React.FC<CartPreviewProps> = ({
                                     {/* Product Image */}
                                     {item.imageUrl && (
                                         <div className={styles.itemImage}>
-                                            <img
+                                            <Image
                                                 src={item.imageUrl}
                                                 alt={item.productName}
-                                                onError={(e) => {
-                                                    (e.target as HTMLImageElement).src =
-                                                        '/images/placeholder-product.png';
-                                                }}
+                                                width={56}
+                                                height={56}
+                                                style={{ objectFit: 'cover', borderRadius: 4 }}
+                                                onError={() => { /* fallback handled by server or placeholder */ }}
                                             />
                                         </div>
                                     )}

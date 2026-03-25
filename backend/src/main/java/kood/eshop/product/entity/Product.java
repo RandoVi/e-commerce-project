@@ -17,6 +17,7 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Version;
 
 @Entity
 public class Product {
@@ -35,6 +36,9 @@ public class Product {
     private Integer quantity;
 
     private Integer reservedQuantity = 0;
+
+    @Version
+    private Integer version;
 
     private String sku;
 

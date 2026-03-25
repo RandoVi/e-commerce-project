@@ -43,7 +43,7 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     checkSession();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [pathname]);
 
 

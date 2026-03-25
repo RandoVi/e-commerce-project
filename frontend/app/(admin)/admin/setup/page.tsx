@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
     getAdminSetupStatus,
@@ -36,7 +36,7 @@ export default function AdminSetupPage() {
     const [autoRedirectCountdown, setAutoRedirectCountdown] = useState<number | null>(null);
 
     // Define handleComplete2FASetup early so it can be used in useEffect
-    const handleComplete2FASetup = async () => {
+    const handleComplete2FASetup = useCallback(async () => {
         try {
             console.log("[AdminSetup] Calling completeAdminSetup()...");
             setLoading(true);
@@ -63,18 +63,27 @@ export default function AdminSetupPage() {
             setError(userMessage);
             setLoading(false);
         }
-    };
+    }, [router]);
+
 
     useEffect(() => {
         import("../../../services/sessionService").then(({ checkSession }) => {
-            checkSession().then(session => {
+            checkSession().then(async session => {
                 if (!session) router.replace("/login");
-                else checkSetupStatus();
+                else {
+                    try {
+                        const status = await getAdminSetupStatus();
+                        if (!status.setupRequired) router.push("/admin");
+                    } catch (err) {
+                        logDetailedError(err, "adminSetup");
+                    }
+                }
             });
         });
-    }, []);
+    }, [router]);
 
     // Auto-redirect after backup codes are shown (complete step)
+
     useEffect(() => {
         if (currentStep === "complete" && setupData?.backupCodes && !loading) {
             const countdownStart = 60; // seconds
@@ -94,7 +103,7 @@ export default function AdminSetupPage() {
 
             return () => clearInterval(timer);
         }
-    }, [currentStep, setupData?.backupCodes, loading]);
+    }, [currentStep, setupData?.backupCodes, loading, handleComplete2FASetup]);
 
     const checkSetupStatus = async () => {
         try {

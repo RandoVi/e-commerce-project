@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { fetchWithRefresh } from '../../../../services/fetchWithRefresh';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function NewProductPage() {
     const router = useRouter();
@@ -179,7 +180,7 @@ export default function NewProductPage() {
                         <div className={styles.previewGrid}>
                             {previewUrls.map((url, index) => (
                                 <div key={index} className={styles.previewItem}>
-                                    <img src={url} alt={`Preview ${index}`} className={styles.previewImage} />
+                                    <Image src={url} alt={`Preview ${index}`} width={100} height={100} className={styles.previewImage} />
                                     <button
                                         type="button"
                                         onClick={() => removeImage(index)}

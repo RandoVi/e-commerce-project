@@ -1,7 +1,7 @@
 "use client";
 import styles from './page.module.css';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { fetchWithRefresh } from '../../../services/fetchWithRefresh';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -17,11 +17,8 @@ export default function AdminProductsPage() {
     const [totalPages, setTotalPages] = useState(1);
     const [pageSize] = useState(10);
 
-    useEffect(() => {
-        fetchProducts(page);
-    }, [page]);
-
-    const fetchProducts = async (pageNum: number) => {
+     
+    const fetchProducts = useCallback(async (pageNum: number) => {
         setLoading(true);
         try {
             const res = await fetchWithRefresh(`/api/admin/products?page=${pageNum}&size=${pageSize}`);
@@ -33,7 +30,11 @@ export default function AdminProductsPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [pageSize]);
+
+    useEffect(() => {
+        fetchProducts(page);
+    }, [page, fetchProducts]);
 
     const deleteProduct = async (id: number) => {
         if (!confirm('Are you sure you want to delete this product?')) return;

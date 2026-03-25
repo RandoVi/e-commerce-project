@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.mockito.Mock;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +33,7 @@ import kood.eshop.orders.service.OrderService;
 import kood.eshop.orders.dto.CheckoutResponse;
 import kood.security.auth.repository.UserRepository;
 import kood.security.auth.service.JwtService;
+import kood.security.ratelimit.RateLimitingService;
 import kood.security.ratelimit.RateLimitService;
 
 @SuppressWarnings("null")
@@ -46,16 +47,19 @@ public class OrderFlowIntegrationTest {
         @Autowired
         private ObjectMapper objectMapper;
 
-        @Mock
+        @MockitoBean
         private OrderService orderService;
 
-        @Mock
+        @MockitoBean
         private JwtService jwtService;
 
-        @Mock
+        @MockitoBean
         private UserRepository userRepository;
 
-        @Mock
+        @MockitoBean
+        private RateLimitingService rateLimitingService;
+
+        @MockitoBean
         private RateLimitService rateLimitService;
 
         @Test

@@ -43,19 +43,19 @@ public class ReservationService {
         logger.info("Reserving stock for order: " + order.getOrderNumber());
 
         for (OrderItem item : order.getItems()) {
-            Product product = item.getProduct();
+            Product productFromItem = item.getProduct();
+            Long productId = productFromItem.getId();
+            // Load product with pessimistic lock to prevent concurrent reservations
+            Product product = productRepository.findByIdForUpdate(productId)
+                    .orElseThrow(() -> new RuntimeException("Product not found: " + productId));
+
             int quantityNeeded = item.getQuantity();
             int availableForReservation = product.getQuantity() - product.getReservedQuantity();
 
             if (availableForReservation < quantityNeeded) {
-                String error = String.format(
-                        "Insufficient available stock for %s. Requested: %d, Available: %d",
-                        product.getName(), quantityNeeded, availableForReservation);
-                logger.warning(error);
-                throw new RuntimeException(error);
+                throw new RuntimeException("Insufficient stock for product: " + product.getName());
             }
 
-            // Reserve the items
             product.setReservedQuantity(product.getReservedQuantity() + quantityNeeded);
             productRepository.save(product);
             logger.info(String.format("Reserved %d units of %s. Total reserved now: %d",

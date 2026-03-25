@@ -70,6 +70,10 @@ export type FetchProductDTO = {
   inStock?: boolean;
   weight?: WeightDTO;
   dimensions?: DimensionsDTO;
+  // Backwards-compatible optional fields used by some pages/tests
+  originalPrice?: number;
+  longDescription?: string;
+  specifications?: Record<string, any>;
 };
 
 export type Page<T> = {

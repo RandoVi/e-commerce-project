@@ -292,6 +292,15 @@ public class OrderService {
      */
     @Transactional
     public void handlePaymentWebhook(String paymentIntentId, String status) {
+        // Delegate to the richer handler that accepts a failure message
+        handlePaymentWebhook(paymentIntentId, status, null);
+    }
+
+    /**
+     * Handle Stripe webhook for payment confirmation with optional failure message.
+     */
+    @Transactional
+    public void handlePaymentWebhook(String paymentIntentId, String status, String failureMessage) {
         orderRepository.findByPaymentIntentId(paymentIntentId).ifPresent(order -> {
             String customerEmail = order.getUser() != null ? order.getUser().getEmail() : order.getGuestEmail();
 
@@ -325,6 +334,11 @@ public class OrderService {
 
             } else if ("payment_failed".equals(status)) {
                 order.updateStatus(OrderStatus.FAILED);
+
+                // Store user-facing failure message on order if provided
+                if (failureMessage != null) {
+                    order.setPaymentFailureMessage(failureMessage);
+                }
 
                 // Release the reservation since payment failed
                 reservationService.releaseReservation(order);

@@ -3,6 +3,8 @@ package kood.eshop.payment.service;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -177,8 +179,58 @@ public class StripePaymentService {
                 .orElse(null);
         if (paymentIntent != null) {
             System.out.println("Payment failed for PaymentIntent: " + paymentIntent.getId());
-            orderService.handlePaymentWebhook(paymentIntent.getId(), "payment_failed");
+            // Parse Stripe last_payment_error and map known decline codes to user-friendly messages
+            Object lastErrorObj = paymentIntent.getLastPaymentError();
+            String friendlyMessage = getFriendlyMessageForLastError(lastErrorObj);
+            orderService.handlePaymentWebhook(paymentIntent.getId(), "payment_failed", friendlyMessage);
         }
+    }
+
+    private String mapDeclineCodeToMessage(String code, String stripeMessage) {
+        if (code == null) return stripeMessage != null ? stripeMessage : "Payment failed.";
+        switch (code) {
+            case "insufficient_funds":
+                return "Your card has insufficient funds. Please use a different card or payment method.";
+            case "card_declined":
+                return "Your card was declined. Please check your card details or try another card.";
+            case "expired_card":
+                return "Your card has expired. Please use a different card.";
+            case "processing_error":
+                return "There was a processing error with your card. Please try again later.";
+            case "incorrect_cvc":
+                return "The CVC code is incorrect. Please check and try again.";
+            case "incorrect_number":
+                return "The card number is incorrect. Please check and try again.";
+            case "invalid_expiry_month":
+            case "invalid_expiry_year":
+                return "The card expiration date is invalid. Please check and try again.";
+            case "fraudulent":
+                return "This payment was flagged as potentially fraudulent. Please contact support or try another payment method.";
+            default:
+                return stripeMessage != null ? stripeMessage : "Payment failed. Please try again.";
+        }
+    }
+
+    private String extractJsonField(String json, String field) {
+        if (json == null || field == null) return null;
+        Pattern p = Pattern.compile("\"" + field + "\"\\s*:\\s*\"([^\"]+)\"");
+        Matcher m = p.matcher(json);
+        if (m.find()) return m.group(1);
+        return null;
+    }
+
+    /**
+     * Public helper used by tests to map a Stripe last_payment_error object
+     * (or its JSON string) to a user-friendly message.
+     */
+    public String getFriendlyMessageForLastError(Object lastErrorObj) {
+        String defaultMsg = "Payment failed. Please try another payment method.";
+        if (lastErrorObj == null) return defaultMsg;
+        String json = lastErrorObj.toString();
+        String declineCode = extractJsonField(json, "decline_code");
+        String code = extractJsonField(json, "code");
+        String stripeMessage = extractJsonField(json, "message");
+        return mapDeclineCodeToMessage(declineCode != null ? declineCode : code, stripeMessage);
     }
 
     public void handlePaymentIntentCanceled(com.stripe.model.Event event) {
