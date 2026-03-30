@@ -110,7 +110,6 @@ public class AdminDashboardService {
                                 : 0.0;
 
                 long totalOrders = orderRepository.count();
-                long pendingOrders = orderRepository.countByStatus(OrderStatus.PENDING);
                 long processingOrders = orderRepository.countByStatus(OrderStatus.PROCESSING);
                 long shippedOrders = orderRepository.countByStatus(OrderStatus.SHIPPED);
                 long deliveredOrders = orderRepository.countByStatus(OrderStatus.DELIVERED);
@@ -137,7 +136,7 @@ public class AdminDashboardService {
 
                 return new DashboardStatsDTO(
                                 totalRevenue, todayRevenue, weekRevenue, monthRevenue, revenueGrowth,
-                                totalOrders, pendingOrders, processingOrders, shippedOrders, deliveredOrders,
+                                totalOrders, processingOrders, shippedOrders, deliveredOrders,
                                 failedOrders, cancelledOrders, refundedOrders,
                                 totalProducts, lowStockProducts, outOfStockProducts,
                                 totalUsers, newUsersToday, activeUsersThisWeek,

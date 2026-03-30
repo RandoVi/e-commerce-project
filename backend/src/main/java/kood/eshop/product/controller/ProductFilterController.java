@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 import kood.eshop.product.dto.FilterDTO;
 import kood.eshop.product.service.FilterService;
 import kood.eshop.product.repository.ProductCategoryRepository;
+import kood.eshop.product.repository.ProductBrandRepository;
+import kood.eshop.product.repository.ProductTypeRepository;
 import kood.eshop.product.entity.ProductCategory;
 
 @RestController
@@ -19,10 +21,15 @@ public class ProductFilterController {
 
     private final FilterService filterService;
     private final ProductCategoryRepository categoryRepository;
+    private final ProductBrandRepository brandRepository;
+    private final ProductTypeRepository typeRepository;
 
-    public ProductFilterController(FilterService filterService, ProductCategoryRepository categoryRepository) {
+    public ProductFilterController(FilterService filterService, ProductCategoryRepository categoryRepository,
+            ProductBrandRepository brandRepository, ProductTypeRepository typeRepository) {
         this.filterService = filterService;
         this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
+        this.typeRepository = typeRepository;
     }
 
     /**
@@ -47,9 +54,17 @@ public class ProductFilterController {
             @RequestParam(required = false) String category,
             @RequestParam(required = false) String subcategory,
             @RequestParam(required = false) List<String> brand,
+            @RequestParam(required = false, name = "brandId") List<Long> brandIds,
             @RequestParam(required = false) List<String> type,
+            @RequestParam(required = false, name = "typeIds") List<Long> typeIds,
             @RequestParam(required = false) Double minPrice,
-            @RequestParam(required = false) Double maxPrice) {
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) Double minDimension,
+            @RequestParam(required = false) Double maxDimension,
+            @RequestParam(required = false) String dimensionUnit,
+            @RequestParam(required = false) Integer minWeight,
+            @RequestParam(required = false) Integer maxWeight,
+            @RequestParam(required = false) Boolean inStock) {
 
         // Resolve category name from ID or use provided category
         String filterCategory = category;
@@ -60,7 +75,23 @@ public class ProductFilterController {
             }
         }
 
-        List<FilterDTO> filters = filterService.getAvailableFilters(filterCategory, brand, type, minPrice, maxPrice);
+        // Resolve brand/type IDs to names if provided so FilterService can build
+        // faceted filters
+        List<String> resolvedBrands = brand;
+        if ((resolvedBrands == null || resolvedBrands.isEmpty()) && brandIds != null && !brandIds.isEmpty()) {
+            resolvedBrands = brandIds.stream()
+                    .map(id -> brandRepository.findById(id).map(b -> b.getName()).orElse(null))
+                    .filter(bn -> bn != null).toList();
+        }
+
+        List<String> resolvedTypes = type;
+        if ((resolvedTypes == null || resolvedTypes.isEmpty()) && typeIds != null && !typeIds.isEmpty()) {
+            resolvedTypes = typeIds.stream().map(id -> typeRepository.findById(id).map(t -> t.getName()).orElse(null))
+                    .filter(tn -> tn != null).toList();
+        }
+
+        List<FilterDTO> filters = filterService.getAvailableFilters(filterCategory, resolvedBrands, resolvedTypes,
+                minPrice, maxPrice);
         return ResponseEntity.ok(filters);
     }
 }

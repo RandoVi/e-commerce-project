@@ -1,6 +1,7 @@
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend, Rate } from 'k6/metrics';
+import exec from 'k6/execution';
 
 // Custom metrics to track breakpoint
 const breakpointReached = new Rate('breakpoint_5s_crossed');
@@ -110,9 +111,24 @@ export default function () {
     }
 
     // Track 5s breakpoint
-    const duration = http.expectedStatuses({min: 200, max: 599}).duration;
-    breakpointReached.add(duration > 5000);
+        // noop here — per-request checks will register the metric and abort if threshold crossed
 }
+
+    // Helper: check response timings and abort the whole test if a request exceeds 5000ms
+    function checkAndAbort(r) {
+        try {
+            if (r && r.timings && r.timings.duration) {
+                const d = r.timings.duration;
+                breakpointReached.add(d > 5000);
+                if (d > 5000) {
+                    // Abort the whole test run with a clear message
+                    exec.test.abort(`Abort: request duration ${d}ms exceeded 5000ms breakpoint`);
+                }
+            }
+        } catch (e) {
+            // swallow — don't let metric check break the VU
+        }
+    }
 
 export function handleSummary(data) {
     const p95 = data.metrics.http_req_duration.values['p(95)'];

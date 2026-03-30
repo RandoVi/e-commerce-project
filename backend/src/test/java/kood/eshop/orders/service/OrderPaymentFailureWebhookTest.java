@@ -54,7 +54,7 @@ public class OrderPaymentFailureWebhookTest {
         Order order = new Order();
         order.setOrderNumber("WEBHOOK-1");
         order.setTotalAmount(BigDecimal.valueOf(15));
-        order.setStatus(OrderStatus.PENDING);
+        order.setStatus(OrderStatus.PROCESSING);
         order.setPaymentIntentId("pi_test_webhook_1");
 
         OrderItem item = new OrderItem(product, 3);

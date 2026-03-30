@@ -29,6 +29,13 @@ public class StripePaymentServiceTest {
     }
 
     @Test
+    void mapsProcessingError() {
+        String json = "{\"decline_code\":\"processing_error\",\"message\":\"Processing failure\"}";
+        String msg = service.getFriendlyMessageForLastError(json);
+        assertTrue(msg.toLowerCase().contains("processing"));
+    }
+
+    @Test
     void handlesNullLastError() {
         String msg = service.getFriendlyMessageForLastError(null);
         assertNotNull(msg);

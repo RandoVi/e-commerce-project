@@ -230,13 +230,24 @@ public class ProductService {
     public Page<FetchProductDTO> findProducts(String search,
             Long categoryId,
             List<String> brand,
+            List<Long> brandIds,
             List<String> type,
+            List<Long> typeIds,
+            Double minPrice,
+            Double maxPrice,
+            Integer minWeight,
+            Integer maxWeight,
+            Double minDimension,
+            Double maxDimension,
+            String dimensionUnit,
+            Boolean inStock,
             Integer page,
             Integer pageSize,
             String sort) {
 
-        // Get cached search results
-        List<FetchProductDTO> allResults = findProductsInternal(search, categoryId, brand, type, sort);
+        // Get cached search results (all matching criteria)
+        List<FetchProductDTO> allResults = findProductsInternal(search, categoryId, brand, brandIds, type, typeIds,
+                minPrice, maxPrice, minWeight, maxWeight, minDimension, maxDimension, dimensionUnit, inStock, sort);
 
         // Apply pagination on the cached results
         int pageVal = (page != null) ? page : 0;
@@ -260,12 +271,22 @@ public class ProductService {
      * Internal cached method that returns all matching products as a list
      * Results are cached in Redis for efficiency
      */
-    @Cacheable(value = "product-search", key = "T(String).format('search:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #type ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
+    @Cacheable(value = "product-search", key = "T(String).format('search:%s:%s:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #brandIds ?: '', #type ?: '', #typeIds ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
     @Transactional(readOnly = true)
     private List<FetchProductDTO> findProductsInternal(String search,
             Long categoryId,
             List<String> brand,
+            List<Long> brandIds,
             List<String> type,
+            List<Long> typeIds,
+            Double minPrice,
+            Double maxPrice,
+            Integer minWeight,
+            Integer maxWeight,
+            Double minDimension,
+            Double maxDimension,
+            String dimensionUnit,
+            Boolean inStock,
             String sort) {
 
         // Search using PostgreSQL with specifications
@@ -279,13 +300,59 @@ public class ProductService {
             spec = (spec == null) ? ProductSpecifications.hasCategory(categoryId)
                     : spec.and(ProductSpecifications.hasCategory(categoryId));
 
+        // Brand filters: support both brand names and numeric brand IDs from frontend
         if (brand != null && !brand.isEmpty())
             spec = (spec == null) ? ProductSpecifications.hasBrandNameIn(brand)
                     : spec.and(ProductSpecifications.hasBrandNameIn(brand));
 
+        if (brandIds != null && !brandIds.isEmpty())
+            spec = (spec == null) ? ProductSpecifications.hasBrandIdIn(brandIds)
+                    : spec.and(ProductSpecifications.hasBrandIdIn(brandIds));
+
+        // Type filters: support both type names and numeric type IDs
         if (type != null && !type.isEmpty())
             spec = (spec == null) ? ProductSpecifications.hasAnyTypeName(type)
                     : spec.and(ProductSpecifications.hasAnyTypeName(type));
+
+        if (typeIds != null && !typeIds.isEmpty())
+            spec = (spec == null) ? ProductSpecifications.hasAnyType(typeIds)
+                    : spec.and(ProductSpecifications.hasAnyType(typeIds));
+
+        // Price filters
+        if (minPrice != null)
+            spec = (spec == null) ? ProductSpecifications.priceGreaterThanOrEqual(minPrice)
+                    : spec.and(ProductSpecifications.priceGreaterThanOrEqual(minPrice));
+
+        if (maxPrice != null)
+            spec = (spec == null) ? ProductSpecifications.priceLessThanOrEqual(maxPrice)
+                    : spec.and(ProductSpecifications.priceLessThanOrEqual(maxPrice));
+
+        // Stock filter
+        if (inStock != null && inStock)
+            spec = (spec == null) ? ProductSpecifications.isInStock(true)
+                    : spec.and(ProductSpecifications.isInStock(true));
+
+        // Weight filters (expect grams)
+        if (minWeight != null)
+            spec = (spec == null) ? ProductSpecifications.weightGreaterThanOrEqual(minWeight)
+                    : spec.and(ProductSpecifications.weightGreaterThanOrEqual(minWeight));
+
+        if (maxWeight != null)
+            spec = (spec == null) ? ProductSpecifications.weightLessThanOrEqual(maxWeight)
+                    : spec.and(ProductSpecifications.weightLessThanOrEqual(maxWeight));
+
+        // Dimension filters - convert provided unit to millimeters when needed
+        if (minDimension != null) {
+            int minMm = convertDimensionToMm(minDimension, dimensionUnit);
+            spec = (spec == null) ? ProductSpecifications.dimensionAnyGreaterThanOrEqual(minMm)
+                    : spec.and(ProductSpecifications.dimensionAnyGreaterThanOrEqual(minMm));
+        }
+
+        if (maxDimension != null) {
+            int maxMm = convertDimensionToMm(maxDimension, dimensionUnit);
+            spec = (spec == null) ? ProductSpecifications.dimensionAnyLessThanOrEqual(maxMm)
+                    : spec.and(ProductSpecifications.dimensionAnyLessThanOrEqual(maxMm));
+        }
 
         // Parse sort parameter (format: "field,direction" e.g. "price,asc")
         Sort sorting = Sort.unsorted();
@@ -349,5 +416,27 @@ public class ProductService {
     @CacheEvict(value = { "products", "product" }, key = "#id", beforeInvocation = true)
     public void deleteProduct(Long id) {
         productRepository.deleteById(Objects.requireNonNull(id));
+    }
+
+    /**
+     * Convert provided dimension value to millimeters using the provided unit.
+     * Defaults to centimeters when unit is null or unrecognized.
+     */
+    private int convertDimensionToMm(Double value, String unit) {
+        if (value == null)
+            return 0;
+        String u = (unit == null) ? "cm" : unit.toLowerCase();
+        switch (u) {
+            case "mm":
+                return (int) Math.round(value);
+            case "cm":
+                return (int) Math.round(value * 10.0);
+            case "in":
+            case "inch":
+            case "inches":
+                return (int) Math.round(value * 25.4);
+            default:
+                return (int) Math.round(value * 10.0);
+        }
     }
 }

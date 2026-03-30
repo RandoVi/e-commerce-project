@@ -167,6 +167,57 @@ public class ProductSpecifications {
     }
 
     /**
+     * Filter by multiple brand IDs
+     */
+    public static Specification<Product> hasBrandIdIn(Collection<Long> brandIds) {
+        return (root, query, cb) -> {
+            if (brandIds == null || brandIds.isEmpty())
+                return null;
+            return root.get("productBrand").get("id").in(brandIds);
+        };
+    }
+
+    /**
+     * Weight filters operate on embedded `weight.grams` field
+     */
+    public static Specification<Product> weightGreaterThanOrEqual(Integer minGrams) {
+        return (root, query, cb) -> minGrams == null ? null
+                : cb.greaterThanOrEqualTo(root.get("weight").get("grams"), minGrams);
+    }
+
+    public static Specification<Product> weightLessThanOrEqual(Integer maxGrams) {
+        return (root, query, cb) -> maxGrams == null ? null
+                : cb.lessThanOrEqualTo(root.get("weight").get("grams"), maxGrams);
+    }
+
+    /**
+     * Dimension filters compare any of length/width/height in millimeters.
+     * Uses OR across dimensions so products with any dimension within the
+     * range are returned.
+     */
+    public static Specification<Product> dimensionAnyGreaterThanOrEqual(Integer minMm) {
+        return (root, query, cb) -> {
+            if (minMm == null)
+                return null;
+            return cb.or(
+                    cb.greaterThanOrEqualTo(root.get("dimensions").get("lengthMm"), minMm),
+                    cb.greaterThanOrEqualTo(root.get("dimensions").get("widthMm"), minMm),
+                    cb.greaterThanOrEqualTo(root.get("dimensions").get("heightMm"), minMm));
+        };
+    }
+
+    public static Specification<Product> dimensionAnyLessThanOrEqual(Integer maxMm) {
+        return (root, query, cb) -> {
+            if (maxMm == null)
+                return null;
+            return cb.or(
+                    cb.lessThanOrEqualTo(root.get("dimensions").get("lengthMm"), maxMm),
+                    cb.lessThanOrEqualTo(root.get("dimensions").get("widthMm"), maxMm),
+                    cb.lessThanOrEqualTo(root.get("dimensions").get("heightMm"), maxMm));
+        };
+    }
+
+    /**
      * Filter by minimum rating
      */
     public static Specification<Product> ratingGreaterThanOrEqual(Double minRating) {

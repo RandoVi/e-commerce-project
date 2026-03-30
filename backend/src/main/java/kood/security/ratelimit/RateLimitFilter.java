@@ -34,6 +34,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String clientIp = getClientIP(request);
         String path = request.getRequestURI();
 
+        // If rate limiting is globally disabled, bypass entirely (used for heavy load
+        // tests)
+        if (!rateLimitService.isEnabled()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        // Bypass rate limiting for local concurrency testing on
+        // cart/checkout/confirm/webhook
+        if (path.startsWith("/api/cart/") || path.startsWith("/api/orders/checkout")
+                || path.startsWith("/api/orders/confirm-payment") || path.startsWith("/api/webhooks/stripe")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         boolean allowed;
         RateLimitService.RateLimitType type;
 

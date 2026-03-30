@@ -53,12 +53,23 @@ public class ProductController {
             @RequestParam(required = false) String query,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) List<String> brand,
+            @RequestParam(required = false, name = "brandId") List<Long> brandIds,
             @RequestParam(required = false) List<String> type,
+            @RequestParam(required = false, name = "typeIds") List<Long> typeIds,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(required = false) Integer minWeight,
+            @RequestParam(required = false) Integer maxWeight,
+            @RequestParam(required = false) Double minDimension,
+            @RequestParam(required = false) Double maxDimension,
+            @RequestParam(required = false) String dimensionUnit,
+            @RequestParam(required = false) Boolean inStock,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer pageSize,
             @RequestParam(required = false) String sort) {
-        Page<FetchProductDTO> productsPage = productService.findProducts(query, categoryId, brand, type, page,
-                pageSize, sort);
+        Page<FetchProductDTO> productsPage = productService.findProducts(query, categoryId, brand, brandIds, type,
+                typeIds, minPrice, maxPrice, minWeight, maxWeight, minDimension, maxDimension, dimensionUnit,
+                inStock, page, pageSize, sort);
 
         // Convert Spring Data Page to PaginatedResponse
         PaginatedResponse<FetchProductDTO> response = new PaginatedResponse<>(

@@ -2,6 +2,7 @@ package kood.eshop.orders.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,6 +41,9 @@ import kood.eshop.product.repository.ProductRepository;
 import kood.security.auth.entity.UserInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.context.ApplicationContext;
+import java.util.Date;
 
 /**
  * Message Queue Integration:
@@ -62,12 +66,16 @@ public class OrderService {
     private final StripePaymentService stripePaymentService;
     private final Optional<OrderEventProducer> orderEventProducer;
     private final ReservationService reservationService;
+    private final TaskScheduler taskScheduler;
+    private final ApplicationContext applicationContext;
 
     public OrderService(OrderRepository orderRepository, CartRepository cartRepository,
             ProductRepository productRepository, UserRepository userRepository,
             StripePaymentService stripePaymentService,
             Optional<OrderEventProducer> orderEventProducer,
-            ReservationService reservationService) {
+            ReservationService reservationService,
+            TaskScheduler taskScheduler,
+            ApplicationContext applicationContext) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.productRepository = productRepository;
@@ -75,13 +83,14 @@ public class OrderService {
         this.stripePaymentService = stripePaymentService;
         this.orderEventProducer = orderEventProducer;
         this.reservationService = reservationService;
+        this.taskScheduler = taskScheduler;
+        this.applicationContext = applicationContext;
     }
 
     /**
      * Create order from cart and initiate checkout
      * Returns order with Stripe client secret for payment
      */
-    @Transactional
     public CheckoutResponse initiateCheckout(CheckoutRequest request, Long userId) throws StripeException {
         logger.info("[CHECKOUT] Starting checkout for cart: {}", request.getCartId());
 
@@ -92,15 +101,15 @@ public class OrderService {
             throw new RuntimeException("Cannot checkout empty cart");
         }
 
-        // Check for recent orders with pending payment intents to prevent duplicates
+        // Check for recent orders with processing payment intents to prevent duplicates
         // This handles cases where checkout is called multiple times for the same
         // session
-        List<Order> pendingOrders = orderRepository.findByStatus(OrderStatus.PENDING);
+        List<Order> processingOrders = orderRepository.findByStatus(OrderStatus.PROCESSING);
 
-        for (Order existingOrder : pendingOrders) {
+        for (Order existingOrder : processingOrders) {
             if (existingOrder.getPaymentIntentId() != null) {
                 // Only reuse if order was created very recently (within last 5 minutes)
-                long minutesSinceCreation = java.time.temporal.ChronoUnit.MINUTES
+                long minutesSinceCreation = ChronoUnit.MINUTES
                         .between(existingOrder.getCreatedAt(), Instant.now());
 
                 if (minutesSinceCreation <= 5) {
@@ -128,7 +137,6 @@ public class OrderService {
         // Validate stock availability
         validateStock(cart);
 
-        // Addresses are validated on frontend using Maa-amet InAadress component
         logger.info("Accepting pre-validated shipping address from frontend");
         if (!request.isSameAsShipping()) {
             logger.info("Accepting pre-validated billing address from frontend");
@@ -178,10 +186,119 @@ public class OrderService {
 
         order.recalculateTotals();
 
+        // Persist order and reserve stock in a transaction
+        Order savedOrder = createOrderAndReserve(request, userId);
+
+        // Now call external Stripe service outside of the DB transaction
+        try {
+            PaymentIntent paymentIntent = stripePaymentService.createPaymentIntent(savedOrder);
+            logger.info("Creating Stripe PaymentIntent for order: {}", savedOrder.getOrderNumber());
+            logger.info("Stripe PaymentIntent created: {}", paymentIntent.getId());
+
+            savedOrder.setPaymentIntentId(paymentIntent.getId());
+            orderRepository.save(savedOrder);
+
+            // Publish order created event (no active transaction); publish immediately
+            String customerName = savedOrder.getUser() != null ? savedOrder.getUser().getName()
+                    : (savedOrder.getShippingAddress() != null ? savedOrder.getShippingAddress().firstName() + " "
+                            + savedOrder.getShippingAddress().lastName() : "Guest");
+            OrderEvent orderCreatedEvent = OrderEvent.created(
+                    savedOrder.getId(),
+                    savedOrder.getOrderNumber(),
+                    customerEmail,
+                    customerName,
+                    savedOrder.getTotalAmount());
+            orderEventProducer.ifPresent(producer -> producer.publishOrderCreated(orderCreatedEvent));
+
+            return new CheckoutResponse(
+                    toDTO(savedOrder),
+                    paymentIntent.getClientSecret(),
+                    paymentIntent.getId());
+        } catch (StripeException e) {
+            // On Stripe failures, release stock reservation but KEEP the order in
+            // PROCESSING
+            // state
+            // This allows the user to retry checkout and the system will reuse this order
+            // if they retry within 5 minutes (see duplicate order prevention logic above)
+            logger.error("[CHECKOUT] Stripe PaymentIntent creation failed for order {}: {}",
+                    savedOrder.getOrderNumber(), e.getMessage());
+
+            try {
+                reservationService.releaseReservation(savedOrder);
+                logger.info("[CHECKOUT] Stock reservation released for order {} due to Stripe failure: {}",
+                        savedOrder.getOrderNumber(), e.getMessage());
+            } catch (Exception ex) {
+                logger.warn("[CHECKOUT] Failed to release reservation after Stripe error for order {}: {}",
+                        savedOrder.getOrderNumber(), ex.getMessage());
+            }
+
+            // Order remains in PENDING status - user can retry checkout
+            // The duplicate order prevention logic will find and reuse this order
+            throw e;
+        }
+    }
+
+    @Transactional
+    protected Order createOrderAndReserve(CheckoutRequest request, Long userId) {
+        Cart cart = cartRepository.findByIdWithItems(request.getCartId())
+                .orElseThrow(() -> new RuntimeException("Cart not found"));
+
+        if (cart.isEmpty()) {
+            throw new RuntimeException("Cannot checkout empty cart");
+        }
+
+        // Validate stock availability
+        validateStock(cart);
+
+        // Create order entity inside transaction to ensure managed product references
+        Order order = new Order();
+        order.setOrderNumber(generateOrderNumber());
+
+        // Set user or guest email
+        if (userId != null) {
+            UserInfo user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            order.setUser(user);
+        } else {
+            order.setGuestEmail(request.getGuestEmail());
+        }
+
+        // Set shipping and billing addresses
+        order.setShippingAddress(request.getShippingAddress());
+        ShippingAddress billingAddress = request.isSameAsShipping()
+                ? request.getShippingAddress()
+                : request.getBillingAddress();
+        order.setBillingAddress(billingAddress);
+
+        order.setCustomerNotes(request.getCustomerNotes());
+
+        // Convert cart items to order items using managed product references
+        for (CartItem cartItem : cart.getItems()) {
+            Product managedProduct = productRepository.findById(cartItem.getProduct().getId())
+                    .orElseThrow(() -> new RuntimeException("Product not found"));
+            OrderItem orderItem = new OrderItem(managedProduct, cartItem.getQuantity());
+            order.addItem(orderItem);
+        }
+
+        // Calculate shipping and tax
+        BigDecimal flatShipping = BigDecimal.valueOf(5);
+        BigDecimal subtotal = order.getItems().stream()
+                .map(OrderItem::getLineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal tax = subtotal.multiply(BigDecimal.valueOf(0.10));
+        order.setShippingCost(flatShipping);
+        order.setTaxAmount(tax);
+
+        order.recalculateTotals();
+
         Order savedOrder = orderRepository.save(order);
 
+        // Ensure items collection is initialized while still in the transaction
+        // to avoid LazyInitializationException when DTO conversion happens
+        // after the transaction has closed.
+        savedOrder.getItems().size();
+
         // Reserve stock for this order (prevents overselling during payment processing)
-        // This must be done immediately after order creation
         try {
             reservationService.reserveStock(savedOrder);
             logger.info("Stock reserved for order: {}", savedOrder.getOrderNumber());
@@ -192,105 +309,122 @@ public class OrderService {
             throw e;
         }
 
-        // Create Stripe Payment Intent
-        PaymentIntent paymentIntent = stripePaymentService.createPaymentIntent(savedOrder);
-        logger.info("Creating Stripe PaymentIntent for order: {}", savedOrder.getOrderNumber());
-        logger.info("Stripe PaymentIntent created: {}", paymentIntent.getId());
-        logger.info("Stripe clientSecret: {}", paymentIntent.getClientSecret());
-        savedOrder.setPaymentIntentId(paymentIntent.getId());
-        orderRepository.save(savedOrder);
-
-        // Publish order created event after order is saved
-        String customerName = savedOrder.getUser() != null ? savedOrder.getUser().getName()
-                : (savedOrder.getShippingAddress() != null ? savedOrder.getShippingAddress().firstName() + " "
-                        + savedOrder.getShippingAddress().lastName() : "Guest");
-        OrderEvent orderCreatedEvent = OrderEvent.created(
-                savedOrder.getId(),
-                savedOrder.getOrderNumber(),
-                customerEmail,
-                customerName,
-                savedOrder.getTotalAmount());
-        // Publish ORDER_CREATED event only after transaction commit
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        System.out.println("[OrderService] Publishing ORDER_CREATED event for order (after commit): "
-                                + savedOrder.getOrderNumber());
-                        orderEventProducer.ifPresent(producer -> {
-                            producer.publishOrderCreated(orderCreatedEvent);
-                            System.out.println("[OrderService] ORDER_CREATED event published for order (after commit): "
-                                    + savedOrder.getOrderNumber());
-                        });
-                    }
-                });
-
-        return new CheckoutResponse(
-                toDTO(savedOrder),
-                paymentIntent.getClientSecret(),
-                paymentIntent.getId());
+        return savedOrder;
     }
 
     /**
-     * Confirm payment was successful and finalize order
+     * Confirm payment was initiated and set to PROCESSING state
+     * The scheduled task will finalize to PAID after checking payment status
      */
     @Transactional
     public OrderDTO confirmPayment(String paymentIntentId) throws StripeException {
         Order order = orderRepository.findByPaymentIntentId(paymentIntentId)
                 .orElseThrow(() -> new RuntimeException("Order not found for payment: " + paymentIntentId));
 
-        PaymentIntent paymentIntent = stripePaymentService.retrievePaymentIntent(paymentIntentId);
+        try {
+            PaymentIntent paymentIntent = stripePaymentService.retrievePaymentIntent(paymentIntentId);
+            String status = paymentIntent.getStatus();
 
-        if (stripePaymentService.isPaymentSuccessful(paymentIntent)) {
-            // Update order status
-            order.updateStatus(OrderStatus.PAID);
+            // Check for explicit payment failure
+            if ("payment_failed".equals(status)) {
+                throw new RuntimeException("Payment has failed. Please try again with another payment method.");
+            }
+
+            // For any other status (succeeded, processing, requires_action, etc.), move to
+            // PROCESSING
+            // The scheduled task will check the final status after 30 seconds
+            if (order.getStatus() != OrderStatus.PROCESSING) {
+                order.updateStatus(OrderStatus.PROCESSING);
+            }
             order.setPaymentMethod("card");
 
-            // Deduct stock
-            deductStock(order);
-
-            // Recalculate totals before saving
-            order.recalculateTotals();
+            // Persist the processing state
             Order savedOrder = orderRepository.save(order);
 
-            // Publish payment received event to message queue only after transaction commit
+            // Publish a status change event to notify user that order is PROCESSING
             String customerEmail = order.getUser() != null ? order.getUser().getEmail() : order.getGuestEmail();
-            OrderEvent paymentEvent = OrderEvent.paymentReceived(
-                    savedOrder.getId(),
-                    savedOrder.getOrderNumber(),
-                    customerEmail,
-                    savedOrder.getTotalAmount(),
-                    paymentIntentId);
+            OrderEvent processingEvent = OrderEvent.statusChanged(
+                    savedOrder.getId(), savedOrder.getOrderNumber(), customerEmail, OrderStatus.PROCESSING.name());
             orderEventProducer.ifPresent(producer -> {
+                try {
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            producer.publishStatusChange(processingEvent);
+                        }
+                    });
+                } catch (IllegalStateException e) {
+                    // No active transaction (unit tests), publish immediately
+                    producer.publishStatusChange(processingEvent);
+                }
+            });
+
+            // Schedule automatic confirmation after 30 seconds (simulates payment
+            // processing delay)
+            final String piId = paymentIntentId;
+            try {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
                     public void afterCommit() {
-                        producer.publishPaymentReceived(paymentEvent);
+                        long delayMs = 30_000L; // 30 seconds to simulate payment processing
+                        schedulePaymentConfirmation(piId, delayMs);
                     }
                 });
-            });
-
-            // Clear the user's cart
-            if (order.getUser() != null) {
-                cartRepository.findByUserIdWithItems(order.getUser().getId())
-                        .ifPresent(cart -> {
-                            cart.clear();
-                            cartRepository.save(cart);
-                            // Order status update notification is now handled by NotificationService via
-                            // event
-                        });
+            } catch (IllegalStateException e) {
+                // No active transaction (unit tests), schedule immediately
+                long delayMs = 30_000L;
+                schedulePaymentConfirmation(piId, delayMs);
             }
 
             return toDTO(savedOrder);
-        } else {
-            throw new RuntimeException("Payment not successful. Status: " + paymentIntent.getStatus());
+        } catch (StripeException e) {
+            logger.warn("StripeException while retrieving PaymentIntent {}: {}.", paymentIntentId, e.getMessage());
+            throw e;
         }
+    }
+
+    /**
+     * Schedule payment confirmation check
+     * Checks payment status and handles success/failure accordingly
+     */
+    private void schedulePaymentConfirmation(String paymentIntentId, long delayMs) {
+        taskScheduler.schedule(() -> {
+            try {
+                PaymentIntent pi = stripePaymentService.retrievePaymentIntent(paymentIntentId);
+                logger.info("Scheduled confirmation check for {}: status = {}", paymentIntentId, pi.getStatus());
+
+                if (stripePaymentService.isPaymentSuccessful(pi)) {
+                    // Payment succeeded - finalize to PAID
+                    logger.info("Payment succeeded for {}, finalizing to PAID", paymentIntentId);
+                    OrderService proxy = applicationContext.getBean(OrderService.class);
+                    proxy.handlePaymentWebhook(paymentIntentId, "succeeded");
+                } else if ("payment_failed".equals(pi.getStatus())) {
+                    // Payment failed - update order to FAILED and send notification
+                    logger.warn("Payment failed for {}, updating order to FAILED", paymentIntentId);
+                    String failureMsg = pi.getLastPaymentError() != null
+                            ? pi.getLastPaymentError().getMessage()
+                            : "Payment was declined";
+                    OrderService proxy = applicationContext.getBean(OrderService.class);
+                    proxy.handlePaymentWebhook(paymentIntentId, "payment_failed", failureMsg);
+                } else {
+                    // Payment still pending
+                    logger.info("Payment still pending for {}: {}", paymentIntentId, pi.getStatus());
+                }
+            } catch (com.stripe.exception.StripeException se) {
+                logger.warn("Stripe API error during scheduled confirmation for {}: {}", paymentIntentId,
+                        se.getMessage());
+            } catch (Exception ex) {
+                logger.error("Unexpected error during scheduled payment confirmation for {}: {}", paymentIntentId,
+                        ex.getMessage(), ex);
+            }
+        }, new Date(System.currentTimeMillis() + delayMs));
     }
 
     /**
      * Handle Stripe webhook for payment confirmation
      */
     @Transactional
+    @CacheEvict(value = { "order", "user-orders" }, allEntries = true)
     public void handlePaymentWebhook(String paymentIntentId, String status) {
         // Delegate to the richer handler that accepts a failure message
         handlePaymentWebhook(paymentIntentId, status, null);
@@ -300,11 +434,14 @@ public class OrderService {
      * Handle Stripe webhook for payment confirmation with optional failure message.
      */
     @Transactional
+    @CacheEvict(value = { "order", "user-orders" }, allEntries = true)
     public void handlePaymentWebhook(String paymentIntentId, String status, String failureMessage) {
         orderRepository.findByPaymentIntentId(paymentIntentId).ifPresent(order -> {
             String customerEmail = order.getUser() != null ? order.getUser().getEmail() : order.getGuestEmail();
-
-            if ("succeeded".equals(status) && order.getStatus() == OrderStatus.PENDING) {
+            // Accept succeeded events for both PENDING and PROCESSING orders so that
+            // orders moved to PROCESSING by the client-side confirmation are finalized
+            // when the webhook arrives.
+            if ("succeeded".equals(status) && order.getStatus() == OrderStatus.PROCESSING) {
                 order.updateStatus(OrderStatus.PAID);
                 order.setPaymentMethod("card");
                 deductStock(order);
@@ -324,12 +461,17 @@ public class OrderService {
                         order.getId(), order.getOrderNumber(), customerEmail,
                         order.getTotalAmount(), paymentIntentId);
                 orderEventProducer.ifPresent(producer -> {
-                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            producer.publishPaymentReceived(paymentEvent);
-                        }
-                    });
+                    try {
+                        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                            @Override
+                            public void afterCommit() {
+                                producer.publishPaymentReceived(paymentEvent);
+                            }
+                        });
+                    } catch (IllegalStateException e) {
+                        // No active transaction (unit tests), publish immediately
+                        producer.publishPaymentReceived(paymentEvent);
+                    }
                 });
 
             } else if ("payment_failed".equals(status)) {
@@ -344,13 +486,29 @@ public class OrderService {
                 reservationService.releaseReservation(order);
                 logger.info("Stock reservation released for failed order: {}", order.getOrderNumber());
 
-                orderRepository.save(order);
+                Order savedOrder = orderRepository.save(order);
 
-                // Publish failure event
+                // Publish failure event after status is persisted
+                // This ensures the email notification reflects the FAILED status stored in the
+                // database
                 orderEventProducer.ifPresent(producer -> {
-                    OrderEvent failEvent = OrderEvent.failed(
-                            order.getId(), order.getOrderNumber(), customerEmail);
-                    producer.publishStatusChange(failEvent);
+                    try {
+                        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                            @Override
+                            public void afterCommit() {
+                                OrderEvent failEvent = OrderEvent.failed(
+                                        savedOrder.getId(), savedOrder.getOrderNumber(), customerEmail);
+                                producer.publishStatusChange(failEvent);
+                                logger.info("Published FAILED event for order: {} with email notification",
+                                        savedOrder.getOrderNumber());
+                            }
+                        });
+                    } catch (IllegalStateException e) {
+                        // No active transaction (unit tests), publish immediately
+                        OrderEvent failEvent = OrderEvent.failed(
+                                savedOrder.getId(), savedOrder.getOrderNumber(), customerEmail);
+                        producer.publishStatusChange(failEvent);
+                    }
                 });
             }
         });
@@ -468,7 +626,8 @@ public class OrderService {
         String customerEmail = order.getUser() != null ? order.getUser().getEmail() : order.getGuestEmail();
 
         // If paid or processing, process refund
-        if ((order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.PROCESSING) && order.getPaymentIntentId() != null) {
+        if ((order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.PROCESSING)
+                && order.getPaymentIntentId() != null) {
             stripePaymentService.createFullRefund(order.getPaymentIntentId());
             order.updateStatus(OrderStatus.REFUNDED);
 
@@ -481,8 +640,8 @@ public class OrderService {
                         order.getId(), order.getOrderNumber(), customerEmail, order.getTotalAmount());
                 producer.publishStatusChange(refundEvent);
             });
-        } else if (order.getStatus() == OrderStatus.PENDING) {
-            // If pending, release the reservation
+        } else if (order.getStatus() == OrderStatus.PROCESSING) {
+            // If processing, release the reservation
             reservationService.releaseReservation(order);
             logger.info("Stock reservation released for cancelled order: {}", order.getOrderNumber());
 

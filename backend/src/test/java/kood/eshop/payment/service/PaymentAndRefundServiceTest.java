@@ -88,7 +88,7 @@ public class PaymentAndRefundServiceTest {
         testOrder.setOrderNumber("ORD-2026-001");
         testOrder.setUser(testUser);
         testOrder.setTotalAmount(BigDecimal.valueOf(99.99));
-        testOrder.setStatus(OrderStatus.PENDING);
+        testOrder.setStatus(OrderStatus.PROCESSING);
         testOrder.setCreatedAt(Instant.now());
 
         // Setup payment transaction
@@ -97,7 +97,7 @@ public class PaymentAndRefundServiceTest {
         testPaymentTransaction.setOrder(testOrder);
         testPaymentTransaction.setTransactionId("pi_1A2B3C4D5E");
         testPaymentTransaction.setAmount(BigDecimal.valueOf(99.99));
-        testPaymentTransaction.setStatus(PaymentStatus.PENDING);
+        testPaymentTransaction.setStatus(PaymentStatus.PROCESSING);
         testPaymentTransaction.setCurrency("USD");
 
         // Add payment transaction to order's list
@@ -112,15 +112,15 @@ public class PaymentAndRefundServiceTest {
         @Test
         @DisplayName("Should track PENDING payment status")
         void paymentStatus_Pending() {
-            assertEquals(PaymentStatus.PENDING, PaymentStatus.PENDING);
+            assertEquals(PaymentStatus.PROCESSING, PaymentStatus.PROCESSING);
             // Business logic: payment just created, awaiting customer action
         }
 
         @Test
         @DisplayName("Should transition PENDING to COMPLETED on successful charge")
         void paymentStatus_PendingToCompleted() {
-            testPaymentTransaction.setStatus(PaymentStatus.PENDING);
-            assertEquals(PaymentStatus.PENDING, testPaymentTransaction.getStatus());
+            testPaymentTransaction.setStatus(PaymentStatus.PROCESSING);
+            assertEquals(PaymentStatus.PROCESSING, testPaymentTransaction.getStatus());
 
             // Simulate successful payment
             testPaymentTransaction.setStatus(PaymentStatus.COMPLETED);
@@ -134,11 +134,11 @@ public class PaymentAndRefundServiceTest {
         @DisplayName("Should track FAILED payment status")
         void paymentStatus_Failed() {
             testPaymentTransaction.setStatus(PaymentStatus.FAILED);
-            testOrder.setStatus(OrderStatus.PENDING);
+            testOrder.setStatus(OrderStatus.PROCESSING);
 
             assertEquals(PaymentStatus.FAILED, testPaymentTransaction.getStatus());
-            assertEquals(OrderStatus.PENDING, testOrder.getStatus());
-            // Order remains PENDING, customer can retry payment
+            assertEquals(OrderStatus.PROCESSING, testOrder.getStatus());
+            // Order remains PROCESSING, customer can retry payment
         }
 
         @Test
@@ -263,14 +263,6 @@ public class PaymentAndRefundServiceTest {
         }
 
         @Test
-        @DisplayName("Should deny refund for PENDING orders")
-        void refundEligibility_PendingOrder() {
-            testOrder.setStatus(OrderStatus.PENDING);
-
-            assertFalse(refundService.isRefundEligible(testOrder));
-        }
-
-        @Test
         @DisplayName("Should deny refund for PROCESSING orders")
         void refundEligibility_ProcessingOrder() {
             testOrder.setStatus(OrderStatus.PROCESSING);
@@ -323,14 +315,14 @@ public class PaymentAndRefundServiceTest {
     class OrderCancellationTests {
 
         @Test
-        @DisplayName("Should allow cancellation of PENDING orders without refund")
-        void cancelOrder_PendingOrder() {
-            testOrder.setStatus(OrderStatus.PENDING);
+        @DisplayName("Should allow cancellation of PROCESSING orders without refund")
+        void cancelOrder_ProcessingOrder() {
+            testOrder.setStatus(OrderStatus.PROCESSING);
             testOrder.setPaymentIntentId(null); // No payment yet
 
             // Cannot cancel PENDING paid - only PENDING unpaid
             // This tests the business rule
-            assertTrue(testOrder.getStatus() == OrderStatus.PENDING);
+            assertTrue(testOrder.getStatus() == OrderStatus.PROCESSING);
             assertNull(testOrder.getPaymentIntentId());
         }
 
@@ -351,7 +343,7 @@ public class PaymentAndRefundServiceTest {
             testOrder.setStatus(OrderStatus.SHIPPED);
 
             // Business rule: cannot cancel shipped orders
-            assertNotEquals(OrderStatus.PENDING, testOrder.getStatus());
+            assertNotEquals(OrderStatus.PROCESSING, testOrder.getStatus());
             assertNotEquals(OrderStatus.PAID, testOrder.getStatus());
         }
 
@@ -361,7 +353,7 @@ public class PaymentAndRefundServiceTest {
             testOrder.setStatus(OrderStatus.DELIVERED);
 
             // Business rule: cannot cancel delivered orders
-            assertNotEquals(OrderStatus.PENDING, testOrder.getStatus());
+            assertNotEquals(OrderStatus.PROCESSING, testOrder.getStatus());
             assertNotEquals(OrderStatus.PAID, testOrder.getStatus());
         }
 
@@ -370,14 +362,14 @@ public class PaymentAndRefundServiceTest {
         void cancelOrder_AlreadyCancelled_Fails() {
             testOrder.setStatus(OrderStatus.CANCELLED);
 
-            assertFalse(testOrder.getStatus() == OrderStatus.PENDING ||
+            assertFalse(testOrder.getStatus() == OrderStatus.PROCESSING ||
                     testOrder.getStatus() == OrderStatus.PAID);
         }
 
         @Test
         @DisplayName("Should restore stock when order is cancelled")
         void cancelOrder_RestoresStock() {
-            testOrder.setStatus(OrderStatus.PENDING);
+            testOrder.setStatus(OrderStatus.PROCESSING);
             // Stock restoration would happen in OrderService.restoreStock()
             // This validates the concept
             assertTrue(true);
@@ -531,8 +523,8 @@ public class PaymentAndRefundServiceTest {
         @DisplayName("Scenario: Order created -> Paid -> Refunded (full flow)")
         void scenario_CompleteOrderLifecycle_WithRefund() {
             // Step 1: Order created
-            assertEquals(OrderStatus.PENDING, testOrder.getStatus());
-            assertEquals(PaymentStatus.PENDING, testPaymentTransaction.getStatus());
+            assertEquals(OrderStatus.PROCESSING, testOrder.getStatus());
+            assertEquals(PaymentStatus.PROCESSING, testPaymentTransaction.getStatus());
 
             // Step 2: Payment confirmed
             testOrder.setStatus(OrderStatus.PAID);
@@ -561,9 +553,9 @@ public class PaymentAndRefundServiceTest {
         @DisplayName("Scenario: Payment fails and order remains pending")
         void scenario_PaymentFailure_OrderPending() {
             testPaymentTransaction.setStatus(PaymentStatus.FAILED);
-            testOrder.setStatus(OrderStatus.PENDING);
+            testOrder.setStatus(OrderStatus.PROCESSING);
 
-            assertEquals(OrderStatus.PENDING, testOrder.getStatus());
+            assertEquals(OrderStatus.PROCESSING, testOrder.getStatus());
             assertEquals(PaymentStatus.FAILED, testPaymentTransaction.getStatus());
 
             // Customer can retry payment

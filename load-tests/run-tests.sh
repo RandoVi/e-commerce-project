@@ -47,13 +47,17 @@ echo -e "\n${YELLOW}Results will be saved to: $OUTPUT_DIR${NC}"
 # Test scenarios
 declare -a SCENARIOS=(
     "smoke-test"
-    "ultimate-load-test"
 )
 
 declare -a SCENARIO_NAMES=(
     "🚦 Smoke Test"
-    "💥 Ultimate Load Test"
 )
+
+# Optionally include the ultimate load test (heavy) by setting RUN_ULTIMATE=1
+if [ "${RUN_ULTIMATE:-0}" = "1" ]; then
+    SCENARIOS+=("ultimate-load-test")
+    SCENARIO_NAMES+=("💥 Ultimate Load Test")
+fi
 
 TOTAL_TESTS=${#SCENARIOS[@]}
 PASSED_TESTS=0

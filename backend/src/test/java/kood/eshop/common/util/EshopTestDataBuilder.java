@@ -276,7 +276,7 @@ public class EshopTestDataBuilder {
         private String orderNumber = "ORD-12345";
         private UserInfo user = null;
         private String guestEmail = "guest@example.com";
-        private OrderStatus status = OrderStatus.PENDING;
+        private OrderStatus status = OrderStatus.PROCESSING;
         private BigDecimal subtotal = new BigDecimal("99.99");
         private BigDecimal shippingCost = new BigDecimal("10.00");
         private BigDecimal taxAmount = new BigDecimal("9.99");

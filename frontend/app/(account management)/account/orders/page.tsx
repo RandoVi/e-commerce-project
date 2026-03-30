@@ -39,7 +39,7 @@ type SortField = "date" | "status" | "total";
 type SortDir = "asc" | "desc";
 
 const STATUS_ORDER: Record<string, number> = {
-  PENDING: 0, PAID: 1, PROCESSING: 2, SHIPPED: 3, DELIVERED: 4, FAILED: 5, CANCELLED: 6, REFUNDED: 7,
+  PROCESSING: 0, PAID: 1, SHIPPED: 2, DELIVERED: 3, FAILED: 4, CANCELLED: 5, REFUNDED: 6,
 };
 
 export default function OrdersPage() {

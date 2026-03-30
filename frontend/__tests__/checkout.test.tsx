@@ -1,20 +1,5 @@
-/**
- * ⚠️ DISABLED - WIP
- * 
- * This test suite is currently disabled and will not run with `npm test`
- * Reason: 32 failing tests - comprehensive mock setup needed
- * Current status: 0/32 tests passing (all failing)
- * 
- * To enable and debug, run: npm run test:all -- checkout.test.tsx
- * 
- * TODO:
- * - Set up Stripe mock configuration
- * - Create proper CheckoutPage mock infrastructure
- * - Implement order validation and submission tests
- * - Add payment processing mock scenarios
- * 
- * Last worked on: 2026-03-15
- */
+// Checkout test suite (enabled)
+// NOTE: Previously disabled for WIP; enabling to run and fix failures.
 
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -121,6 +106,9 @@ beforeAll(() => {
     console.error('DEBUG: CheckoutPage imported -> type=', typeof CheckoutPage, 'value=', CheckoutPage);
 });
 
+// Preserve original window.location so tests that modify it can restore
+const _originalWindowLocation = typeof window !== 'undefined' ? window.location : undefined;
+
 describe('CheckoutPage - Checkout & Payment', () => {
     const mockCartItems = [
         {
@@ -165,6 +153,21 @@ describe('CheckoutPage - Checkout & Payment', () => {
         });
     });
 
+    afterEach(() => {
+        // Restore window.location if a test replaced it
+        try {
+            if (_originalWindowLocation) {
+                // Some tests delete window.location; reassign the original
+                // @ts-ignore
+                window.location = _originalWindowLocation;
+            }
+        } catch (e) {
+            // ignore
+        }
+        // Ensure real timers are used by default
+        try { jest.useRealTimers(); } catch (_) { }
+    });
+
     it('should render checkout page', async () => {
         render(<CheckoutPage />);
 
@@ -205,7 +208,7 @@ describe('CheckoutPage - Checkout & Payment', () => {
         });
     });
 
-    it('should require first name', async () => {
+    it('should require first and last name', async () => {
         const user = userEvent.setup();
         render(<CheckoutPage />);
 
@@ -215,17 +218,13 @@ describe('CheckoutPage - Checkout & Payment', () => {
         });
 
         const firstNameInput = screen.getByLabelText(/first name|first/i);
+        const lastNameInput = screen.getByLabelText(/last name|last/i);
         expect(firstNameInput).toBeRequired();
+        expect(lastNameInput).toBeRequired();
     });
 
-    it('should require last name', async () => {
-        render(<CheckoutPage />);
 
-        await waitFor(() => {
-            const lastNameInput = screen.getByLabelText(/last name|last/i);
-            expect(lastNameInput).toBeRequired();
-        });
-    });
+    // (Stripe-specific tests moved to a focused, isolated test file.)
 
     it('should require email', async () => {
         render(<CheckoutPage />);
@@ -593,6 +592,267 @@ describe('CheckoutPage - Checkout & Payment', () => {
             if (err) expect(err).toBeInTheDocument();
         });
     });
+
+    it('shows error for missing required fields', async () => {
+        const user = userEvent.setup();
+        render(<CheckoutPage />);
+
+        // Submit without filling required fields
+        const submitBtn = await waitFor(() => screen.getByRole('button', { name: /complete|pay|submit/i }));
+        await user.click(submitBtn);
+
+        // Expect an alert with missing fields message
+        const alert = await screen.findByText(/Please fill in all required fields:/i);
+        expect(alert).toBeInTheDocument();
+    });
+
+    it('shows invalid email format message', async () => {
+        const user = userEvent.setup();
+        render(<CheckoutPage />);
+
+        // Fill required fields but provide invalid email
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'not-an-email');
+        await waitFor(() => expect((screen.getByLabelText(/email/i) as HTMLInputElement).value).toBe('not-an-email'));
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+
+        const alert = await screen.findByText(/Invalid email format. Please enter a valid email address./i);
+        expect(alert).toBeInTheDocument();
+    });
+
+    it('shows invalid phone format message', async () => {
+        const user = userEvent.setup();
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        // Invalid phone
+        await user.type(screen.getByLabelText(/phone/i), 'abc-123');
+        await waitFor(() => expect((screen.getByLabelText(/phone/i) as HTMLInputElement).value).toBe('abc-123'));
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+
+        const alert = await screen.findByText(/Invalid shipping phone format. Please enter a valid phone number/i);
+        expect(alert).toBeInTheDocument();
+    });
+
+    it('shows address validation error from server', async () => {
+        const user = userEvent.setup();
+        // Make the address validate API return invalid
+        (fetchModule.fetchWithRefresh as jest.Mock).mockImplementationOnce(async (url: string) => {
+            if (typeof url === 'string' && url.includes('/api/address/validate')) {
+                return { ok: true, json: async () => ({ valid: false, message: 'Postal code not found', suggestions: [] }) };
+            }
+            // fallback to default mock
+            return (fetchModule.fetchWithRefresh as jest.Mock).mock.results[0]?.value || { ok: true, json: async () => ({ clientSecret: 'pi_test_secret_123' }) };
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '00000');
+        await waitFor(() => expect((screen.getByLabelText(/postal code|postal|zip/i) as HTMLInputElement).value).toBe('00000'));
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Nowhere');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await waitFor(() => expect((screen.getByLabelText(/phone/i) as HTMLInputElement).value).toBe('+3725555555'));
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+
+        // Confirm to trigger fetchPaymentIntent -> validateShippingAddress
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        // Address error is shown with strong prefix 'Address Error:' followed by message
+        const addrErr = await screen.findByText(/Postal code not found/i);
+        expect(addrErr).toBeInTheDocument();
+    });
+
+    it('shows network error when checkout API fails', async () => {
+        const user = userEvent.setup();
+        (fetchModule.fetchWithRefresh as jest.Mock).mockImplementationOnce(async (url: string) => {
+            if (typeof url === 'string' && url.includes('/api/orders/checkout')) {
+                throw new Error('Network Error');
+            }
+            return { ok: true, json: async () => ({ clientSecret: 'pi_test_secret_123' }) };
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await waitFor(() => expect((screen.getByLabelText(/postal code|postal|zip/i) as HTMLInputElement).value).toBe('10133'));
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await waitFor(() => expect((screen.getByLabelText(/phone/i) as HTMLInputElement).value).toBe('+3725555555'));
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        const alert = await screen.findByText(/Network Error|Checkout failed/i);
+        expect(alert).toBeInTheDocument();
+    });
+
+    // Payment system specific failures (Stripe confirmCardPayment error messages)
+    it('shows insufficient funds message from Stripe', async () => {
+        const user = userEvent.setup();
+        const stripeModule = require('@stripe/react-stripe-js');
+        (stripeModule.useStripe as jest.Mock).mockReturnValue({
+            confirmCardPayment: jest.fn(async () => ({ error: { message: 'Your card has insufficient funds.' } })),
+            redirectToCheckout: jest.fn()
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        const stripeErr = await screen.findByText(/insufficient funds/i);
+        expect(stripeErr).toBeInTheDocument();
+    });
+
+    it('shows invalid card number message from Stripe', async () => {
+        const user = userEvent.setup();
+        const stripeModule = require('@stripe/react-stripe-js');
+        (stripeModule.useStripe as jest.Mock).mockReturnValue({
+            confirmCardPayment: jest.fn(async () => ({ error: { message: 'Your card number is invalid.' } })),
+            redirectToCheckout: jest.fn()
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        const stripeErr = await screen.findByText(/card number is invalid/i);
+        expect(stripeErr).toBeInTheDocument();
+    });
+
+    it('shows expired card message from Stripe', async () => {
+        const user = userEvent.setup();
+        const stripeModule = require('@stripe/react-stripe-js');
+        (stripeModule.useStripe as jest.Mock).mockReturnValue({
+            confirmCardPayment: jest.fn(async () => ({ error: { message: 'Your card has expired.' } })),
+            redirectToCheckout: jest.fn()
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        const stripeErr = await screen.findByText(/card has expired/i);
+        expect(stripeErr).toBeInTheDocument();
+    });
+
+    it('shows payment gateway timeout message', async () => {
+        jest.useFakeTimers();
+        const user = userEvent.setup();
+        const stripeModule = require('@stripe/react-stripe-js');
+
+        // confirmCardPayment resolves after 9s -> component timeout triggers at 8s
+        (stripeModule.useStripe as jest.Mock).mockReturnValue({
+            confirmCardPayment: jest.fn(() => new Promise(resolve => setTimeout(() => resolve({ paymentIntent: { id: 'pi_test', status: 'succeeded' } }), 9000))),
+            redirectToCheckout: jest.fn()
+        });
+
+        render(<CheckoutPage />);
+
+        await waitFor(() => screen.getByLabelText(/first name/i));
+        await user.type(screen.getByLabelText(/first name/i), 'John');
+        await user.type(screen.getByLabelText(/last name/i), 'Doe');
+        await user.type(screen.getByLabelText(/email/i), 'john@example.com');
+        await user.type(screen.getByLabelText(/street name/i), '123 Main St');
+        await user.type(screen.getByLabelText(/house number/i), '1');
+        await user.type(screen.getByLabelText(/postal code|postal|zip/i), '10133');
+        await user.type(screen.getByLabelText(/municipality|city/i), 'Tallinn');
+        await user.type(screen.getByLabelText(/phone/i), '+3725555555');
+        await user.type(screen.getByLabelText(/cardholder name/i), 'John Doe');
+
+        const submitBtn = screen.getByRole('button', { name: /complete|pay|submit/i });
+        await user.click(submitBtn);
+        const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
+        await user.click(confirmBtn);
+
+        // advance timers to trigger the 8s timeout
+        jest.advanceTimersByTime(8000);
+
+        const timeoutErr = await screen.findByText(/Payment took too long. Please try again./i);
+        expect(timeoutErr).toBeInTheDocument();
+
+        jest.useRealTimers();
+    }, 20000);
 
     it('should have guest checkout option', async () => {
         render(<CheckoutPage />);

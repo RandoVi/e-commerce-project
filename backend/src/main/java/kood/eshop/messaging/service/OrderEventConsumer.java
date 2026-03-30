@@ -94,6 +94,7 @@ public class OrderEventConsumer {
 
         try {
             switch (event.status()) {
+                // Keep status-change notifications for downstream events
                 case "SHIPPED" -> notificationService.sendShippingNotification(event);
                 case "DELIVERED" -> notificationService.sendDeliveryNotification(event);
                 case "CANCELLED" -> notificationService.sendCancellationNotification(event);

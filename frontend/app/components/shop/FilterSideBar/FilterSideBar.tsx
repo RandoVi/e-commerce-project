@@ -29,15 +29,15 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // Local state for range filters (debounced updates)
-  const [priceRange, setPriceRange] = useState({
-    min: (appliedFilters.minPrice as string) || "",
-    max: (appliedFilters.maxPrice as string) || "",
-  });
-
   const [weightRange, setWeightRange] = useState({
     min: (appliedFilters.minWeight as string) || "",
     max: (appliedFilters.maxWeight as string) || "",
+  });
+
+  const [dimensionUnit, setDimensionUnit] = useState<string>((appliedFilters.dimensionUnit as string) || "cm");
+  const [dimensionRange, setDimensionRange] = useState({
+    min: (appliedFilters.minDimension as string) || "",
+    max: (appliedFilters.maxDimension as string) || "",
   });
 
   // Track collapsed filter groups
@@ -51,8 +51,8 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
     const params = new URLSearchParams(searchParams.toString());
 
     if (isMultiSelect) {
-      // Multi-select: toggle value in comma-separated list
-      const currentValues = params.get(key)?.split(",").filter(Boolean) || [];
+      // Multi-select: use repeated query params (key=value1&key=value2)
+      const currentValues = params.getAll(key).filter(Boolean) || [];
       const valueIndex = currentValues.indexOf(value);
 
       if (valueIndex > -1) {
@@ -61,10 +61,9 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
         currentValues.push(value);
       }
 
+      params.delete(key);
       if (currentValues.length > 0) {
-        params.set(key, currentValues.join(","));
-      } else {
-        params.delete(key);
+        currentValues.forEach(v => params.append(key, v));
       }
     } else {
       // Single-select
@@ -76,31 +75,6 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
     }
 
     // Reset to page 1 when filters change
-    params.delete("page");
-
-    startTransition(() => {
-      router.push(`${pathname}?${params.toString()}`, { scroll: false });
-    });
-  }
-
-  /**
-   * Handle price range filter (on blur or enter)
-   */
-  function handlePriceChange() {
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (priceRange.min) {
-      params.set("minPrice", priceRange.min);
-    } else {
-      params.delete("minPrice");
-    }
-
-    if (priceRange.max) {
-      params.set("maxPrice", priceRange.max);
-    } else {
-      params.delete("maxPrice");
-    }
-
     params.delete("page");
 
     startTransition(() => {
@@ -140,28 +114,27 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
     const params = new URLSearchParams(searchParams.toString());
 
     if (value) {
-      // Remove specific value from multi-select
-      const currentValues = params.get(key)?.split(",").filter(v => v !== value) || [];
+      // Remove specific value from multi-select (handles repeated params)
+      const currentValues = params.getAll(key).filter(v => v !== value) || [];
+      params.delete(key);
       if (currentValues.length > 0) {
-        params.set(key, currentValues.join(","));
-      } else {
-        params.delete(key);
+        currentValues.forEach(v => params.append(key, v));
       }
     } else {
       params.delete(key);
     }
 
-    // Reset local state if removing range filters
-    if (key === "minPrice" || key === "maxPrice") {
-      setPriceRange(prev => ({
-        ...prev,
-        [key === "minPrice" ? "min" : "max"]: ""
-      }));
-    }
     if (key === "minWeight" || key === "maxWeight") {
       setWeightRange(prev => ({
         ...prev,
         [key === "minWeight" ? "min" : "max"]: ""
+      }));
+    }
+
+    if (key === "minDimension" || key === "maxDimension") {
+      setDimensionRange(prev => ({
+        ...prev,
+        [key === "minDimension" ? "min" : "max"]: ""
       }));
     }
 
@@ -174,8 +147,8 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
    * Clear all filters
    */
   function handleClearAll() {
-    setPriceRange({ min: "", max: "" });
     setWeightRange({ min: "", max: "" });
+    setDimensionRange({ min: "", max: "" });
     startTransition(() => {
       router.push(pathname, { scroll: false });
     });
@@ -215,11 +188,70 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
       maxPrice: "Max Price",
       minWeight: "Min Weight",
       maxWeight: "Max Weight",
+      minDimension: "Min Dimension",
+      maxDimension: "Max Dimension",
+      dimensionUnit: "Dimension Unit",
       brandId: "Brand",
       typeIds: "Type",
       inStock: "In Stock",
     };
     return displayNames[key] || key;
+  }
+
+  // Pull out a price filter (if provided) so we can render it at the top
+  const priceFilter = filters.find(f => /price/i.test(f.id) || /price/i.test(f.label));
+  const otherFilters = filters.filter(f => f !== priceFilter);
+
+  function handleDimensionChange() {
+    const params = new URLSearchParams(searchParams.toString());
+
+    if (dimensionRange.min) {
+      params.set("minDimension", dimensionRange.min);
+    } else {
+      params.delete("minDimension");
+    }
+
+    if (dimensionRange.max) {
+      params.set("maxDimension", dimensionRange.max);
+    } else {
+      params.delete("maxDimension");
+    }
+
+    if (dimensionUnit) {
+      params.set("dimensionUnit", dimensionUnit);
+    } else {
+      params.delete("dimensionUnit");
+    }
+
+    params.delete("page");
+
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    });
+  }
+
+  function setDimensionUnitAndUpdate(unit: string) {
+    setDimensionUnit(unit);
+
+    const params = new URLSearchParams(searchParams.toString());
+    if (dimensionRange.min) {
+      params.set("minDimension", dimensionRange.min);
+    } else {
+      params.delete("minDimension");
+    }
+
+    if (dimensionRange.max) {
+      params.set("maxDimension", dimensionRange.max);
+    } else {
+      params.delete("maxDimension");
+    }
+
+    params.set("dimensionUnit", unit);
+    params.delete("page");
+
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    });
   }
 
   const hasActiveFilters = Object.keys(appliedFilters).length > 0;
@@ -263,47 +295,33 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
         </div>
       )}
 
-      {/* Price Range Filter */}
-      <div className={styles.filterGroup}>
-        <button
-          className={styles.groupHeader}
-          onClick={() => toggleGroup("price")}
-          aria-expanded={!collapsedGroups.has("price")}
-        >
-          <span>💰 Price Range</span>
-          <span className={`${styles.chevron} ${collapsedGroups.has("price") ? styles.collapsed : ""}`}>
-            ▼
-          </span>
-        </button>
+      {/* Price slider (render at top if provided in filters) */}
+      {priceFilter && (
+        <div className={styles.filterGroup}>
+          <button
+            className={styles.groupHeader}
+            onClick={() => toggleGroup(priceFilter.id)}
+            aria-expanded={!collapsedGroups.has(priceFilter.id)}
+          >
+            <span>{priceFilter.label}</span>
+            <span className={`${styles.chevron} ${collapsedGroups.has(priceFilter.id) ? styles.collapsed : ""}`}>
+              ▼
+            </span>
+          </button>
 
-        {!collapsedGroups.has("price") && (
-          <div className={styles.priceInputs}>
-            <input
-              type="number"
-              placeholder="min $"
-              value={priceRange.min}
-              onChange={(e) => setPriceRange(prev => ({ ...prev, min: e.target.value }))}
-              onBlur={handlePriceChange}
-              onKeyDown={(e) => e.key === "Enter" && handlePriceChange()}
-              className={styles.priceInput}
-              min="0"
-              step="0.01"
-            />
-            <span className={styles.priceSeparator}>—</span>
-            <input
-              type="number"
-              placeholder="max $"
-              value={priceRange.max}
-              onChange={(e) => setPriceRange(prev => ({ ...prev, max: e.target.value }))}
-              onBlur={handlePriceChange}
-              onKeyDown={(e) => e.key === "Enter" && handlePriceChange()}
-              className={styles.priceInput}
-              min="0"
-              step="0.01"
-            />
-          </div>
-        )}
-      </div>
+          {!collapsedGroups.has(priceFilter.id) && (
+            <div className={styles.filterOptions}>
+              {priceFilter.type === "range" && priceFilter.min !== undefined && priceFilter.max !== undefined && (
+                <RangeSliderFilter
+                  filter={priceFilter}
+                  appliedValue={appliedFilters[priceFilter.id] as string}
+                  onFilterChange={handleFilterChange}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Weight Range Filter */}
       <div className={styles.filterGroup}>
@@ -345,6 +363,71 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
         )}
       </div>
 
+      {/* Dimensions Filter (unit toggle cm/in and min/max) */}
+      <div className={styles.filterGroup}>
+        <button
+          className={styles.groupHeader}
+          onClick={() => toggleGroup("dimensions")}
+          aria-expanded={!collapsedGroups.has("dimensions")}
+        >
+          <span>📐 Dimensions</span>
+          <span className={`${styles.chevron} ${collapsedGroups.has("dimensions") ? styles.collapsed : ""}`}>
+            ▼
+          </span>
+        </button>
+
+        {!collapsedGroups.has("dimensions") && (
+          <div className={styles.filterOptions}>
+            <div style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem", alignItems: "center" }}>
+              <label className={styles.checkboxLabel} style={{ margin: 0 }}>
+                <input
+                  type="radio"
+                  name="dimensionUnit"
+                  checked={dimensionUnit === "cm"}
+                  onChange={() => setDimensionUnitAndUpdate("cm")}
+                  className={styles.checkbox}
+                />
+                <span className={styles.checkboxText}>cm</span>
+              </label>
+              <label className={styles.checkboxLabel} style={{ margin: 0 }}>
+                <input
+                  type="radio"
+                  name="dimensionUnit"
+                  checked={dimensionUnit === "in"}
+                  onChange={() => setDimensionUnitAndUpdate("in")}
+                  className={styles.checkbox}
+                />
+                <span className={styles.checkboxText}>in</span>
+              </label>
+            </div>
+
+            <div className={styles.priceInputs}>
+              <input
+                type="number"
+                placeholder={`min ${dimensionUnit}`}
+                value={dimensionRange.min}
+                onChange={(e) => setDimensionRange(prev => ({ ...prev, min: e.target.value }))}
+                onBlur={handleDimensionChange}
+                onKeyDown={(e) => e.key === "Enter" && handleDimensionChange()}
+                className={styles.priceInput}
+                min="0"
+              />
+              <span className={styles.priceSeparator}>—</span>
+              <input
+                type="number"
+                placeholder={`max ${dimensionUnit}`}
+                value={dimensionRange.max}
+                onChange={(e) => setDimensionRange(prev => ({ ...prev, max: e.target.value }))}
+                onBlur={handleDimensionChange}
+                onKeyDown={(e) => e.key === "Enter" && handleDimensionChange()}
+                className={styles.priceInput}
+                min="0"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* In Stock Filter */}
       <div className={styles.filterGroup}>
         <button
@@ -373,8 +456,8 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
         )}
       </div>
 
-      {/* Dynamic Filter Groups */}
-      {filters.map(filter => (
+      {/* Dynamic Filter Groups (remaining) */}
+      {otherFilters.map(filter => (
         <div key={filter.id} className={styles.filterGroup}>
           <button
             className={styles.groupHeader}

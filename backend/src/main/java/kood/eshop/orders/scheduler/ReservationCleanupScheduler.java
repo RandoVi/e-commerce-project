@@ -44,7 +44,8 @@ public class ReservationCleanupScheduler {
 
         try {
             Instant expiryThreshold = Instant.now();
-            List<Order> expiredOrders = orderRepository.findExpiredPendingOrders(OrderStatus.PENDING, expiryThreshold);
+            List<Order> expiredOrders = orderRepository.findExpiredProcessingOrders(OrderStatus.PROCESSING,
+                    expiryThreshold);
 
             if (expiredOrders.isEmpty()) {
                 logger.fine("No expired reservations found");

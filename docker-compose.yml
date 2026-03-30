@@ -88,6 +88,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dot-com-retail
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+      # Control active Spring profiles from the repo root .env file.
+      # By default no profile is active. Use SPRING_PROFILES_ACTIVE=test
+      # to enable the test profile for CI/e2e runs. Do not rely on a
+      # 'local' profile; development should run with default properties.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
@@ -114,6 +119,7 @@ services:
       APP_RATE_LIMITING_ENABLED: ${APP_RATE_LIMITING_ENABLED:-true}
       APP_ADMIN_CREATE_DEFAULT: "true"
       APP_ADMIN_INITIAL_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      RATE_LIMITS_ENABLED: ${RATE_LIMITS_ENABLED:-true}
     ports:
       - "8080:8080"
     depends_on:

@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import styles from "./checkout.module.css";
-import { getCart, Cart } from "../../services/cartService";
+import { getCart, Cart, clearCart } from "../../services/cartService";
 import { validateAddress, validateCard, submitOrder } from "../../services/checkoutService";
 import { getAccount } from "../../services/accountService";
 import { loadStripe } from "@stripe/stripe-js";
@@ -37,6 +37,18 @@ const years = Array.from({ length: 11 }, (_, i) => {
   return { value: year.toString().slice(-2), label: year.toString() };
 });
 
+const countries = [
+  { value: "EE", label: "Estonia" },
+  { value: "FI", label: "Finland" },
+  { value: "SE", label: "Sweden" },
+  { value: "LV", label: "Latvia" },
+  { value: "LT", label: "Lithuania" },
+  { value: "NO", label: "Norway" },
+  { value: "DE", label: "Germany" },
+  { value: "US", label: "United States" },
+  { value: "GB", label: "United Kingdom" },
+];
+
 interface AddressSuggestion {
   country?: string;
   county?: string;
@@ -59,7 +71,7 @@ interface StripePaymentFormProps {
   cardholderName: string;
   shouldPay: boolean;
   setShouldPay: (v: boolean) => void;
-  onPaymentResult: (paymentIntentId: string) => void;
+  onPaymentResult: (stripeResult: any) => void;
   onStripeReady: (ready: boolean) => void;
   onCardComplete: (complete: boolean) => void;
   processing: boolean;
@@ -185,39 +197,16 @@ function StripePaymentForm({ clientSecret, setClientSecret, billingAddress, ship
           console.error("[Stripe ERROR] Payment failed", result.error);
         } else if (result.paymentIntent && result.paymentIntent.status === "succeeded") {
           console.log('[PAYMENT FLOW] Payment succeeded! PaymentIntent ID:', result.paymentIntent.id);
+          // Notify parent component about successful payment so it can confirm the order
           try {
-            console.log('[PAYMENT FLOW] Calling backend to confirm payment');
-            const confirmRes = await fetchWithRefresh(`/api/orders/confirm-payment`, {
-              method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: `paymentIntentId=${encodeURIComponent(result.paymentIntent.id)}`,
-            });
-            console.log('[PAYMENT FLOW] Backend response status:', confirmRes.status, 'ok:', confirmRes.ok);
-            if (confirmRes.ok) {
-              const orderData = await confirmRes.json();
-              console.log('[PAYMENT FLOW] Backend returned order data:', orderData);
-              // Redirect to order confirmation page using order number from backend
-              if (orderData && orderData.orderNumber) {
-                console.log('[PAYMENT FLOW] Redirecting to confirmation page:', orderData.orderNumber);
-                window.location.href = `/order-confirmation/${orderData.orderNumber}`;
-              } else {
-                console.log('[PAYMENT FLOW] No orderNumber in response');
-                setProcessing(false);
-                setErrorMsg("Payment succeeded, but order confirmation failed.");
-              }
-            } else {
-              console.log('[PAYMENT FLOW] Backend response not ok');
-              paymentInProgressRef.current = false;
-              setProcessing(false);
-              setErrorMsg("Payment succeeded, but order confirmation failed.");
-              console.error("[Stripe ERROR] Payment succeeded, but order confirmation failed", confirmRes);
-            }
+            onPaymentResult(result);
+            // Parent will handle backend confirmation and subsequent navigation.
           } catch (err) {
-            console.log('[PAYMENT FLOW] Catch block in confirmation:', err);
+            console.log('[PAYMENT FLOW] onPaymentResult handler threw:', err);
             paymentInProgressRef.current = false;
             setProcessing(false);
-            setErrorMsg("Payment succeeded, but could not confirm order.");
-            console.error("[Stripe ERROR] Backend confirmation error", err);
+            setErrorMsg("Payment succeeded, but frontend failed to handle confirmation.");
+            console.error("[Stripe ERROR] onPaymentResult handler error", err);
           }
         } else {
           console.log('[PAYMENT FLOW] Payment not succeeded, status:', result.paymentIntent?.status);
@@ -415,7 +404,14 @@ export default function CheckoutPage() {
       }
 
       try {
-        maaametInstanceRef.current = new InAadress({ container: 'InAadressDiv', mode: 3, ihist: '1993', appartment: 1, lang: 'et', height: 90 });
+        const containerEl = document.getElementById('InAadressDiv');
+        // Prevent double-initialization: the external script may auto-init or React StrictMode
+        if (maaametInstanceRef.current || containerEl?.dataset?.inaInitialized === '1') {
+          console.log('[MAAMET] Skipping duplicate initialization for InAadressDiv');
+        } else {
+          maaametInstanceRef.current = new InAadress({ container: 'InAadressDiv', mode: 3, ihist: '1993', appartment: 1, lang: 'et', height: 90 });
+          if (containerEl) containerEl.dataset.inaInitialized = '1';
+        }
 
         // Per the InAadress docs, the 'addressSelected' event is dispatched on the *document*,
         // and address data is provided in e.detail (not via getAddress()).
@@ -496,6 +492,10 @@ export default function CheckoutPage() {
             if (maaametInstanceRef.current && typeof maaametInstanceRef.current.destroy === 'function') {
               maaametInstanceRef.current.destroy();
             }
+          } catch (_) { }
+          try {
+            const el = document.getElementById('InAadressDiv');
+            if (el && el.dataset) delete (el.dataset as any).inaInitialized;
           } catch (_) { }
           maaametInstanceRef.current = null;
         };
@@ -578,20 +578,69 @@ export default function CheckoutPage() {
   // Helper functions
 
   // Fetch order details after payment
-  const handlePaymentResult = async (paymentIntentId: string) => {
+  const handlePaymentResult = async (stripeResult: any) => {
+    // Verify Stripe result contents before confirming order on backend
     setOrderLoading(true);
+    setProcessing(true);
+
     try {
-      const res = await fetchWithRefresh(`/api/orders/details?paymentIntentId=${encodeURIComponent(paymentIntentId)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setOrderDetails(data);
+      if (!stripeResult) {
+        setError("Payment result missing.");
+        return;
+      }
+
+      // If Stripe returned an error, do not confirm the order
+      if (stripeResult.error) {
+        console.warn('[CHECKOUT] Stripe result contains error, skipping backend confirmation', stripeResult.error);
+        setError(stripeResult.error.message || 'Payment failed');
+        return;
+      }
+
+      const paymentIntent = stripeResult.paymentIntent;
+      if (!paymentIntent) {
+        setError('Payment result incomplete. No PaymentIntent present.');
+        return;
+      }
+
+      if (paymentIntent.status !== 'succeeded') {
+        console.warn('[CHECKOUT] PaymentIntent status is not succeeded:', paymentIntent.status);
+        setError(`Payment not completed. Status: ${paymentIntent.status}`);
+        return;
+      }
+
+      // At this point paymentIntent exists and status === 'succeeded' -> confirm with backend
+      const confirmRes = await fetchWithRefresh(`/api/orders/confirm-payment`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `paymentIntentId=${encodeURIComponent(paymentIntent.id)}`,
+      });
+
+      if (confirmRes.ok) {
+        const orderData = await confirmRes.json();
+        setOrderDetails(orderData);
+        // Attempt to clear the cart now that payment and backend confirmation succeeded.
+        try {
+          await clearCart();
+        } catch (err) {
+          console.warn('[CHECKOUT] Failed to clear cart after payment:', err);
+        }
+        if (orderData && orderData.orderNumber) {
+          setConfirmation({ orderId: orderData.orderNumber, email: orderData.customerEmail || guestEmail });
+          window.location.href = `/order-confirmation/${orderData.orderNumber}`;
+        } else {
+          setError('Payment succeeded, but order confirmation failed.');
+        }
       } else {
-        setOrderDetails(null);
+        const errPayload = await confirmRes.json().catch(() => null);
+        setError(errPayload?.error || 'Payment succeeded, but order confirmation failed.');
       }
     } catch (err) {
-      setOrderDetails(null);
+      setError('Payment succeeded, but could not confirm order.');
+      console.error('[CHECKOUT] confirm-payment error', err);
+    } finally {
+      setOrderLoading(false);
+      setProcessing(false);
     }
-    setOrderLoading(false);
   };
 
   const handleInputChange = (setter: Function, field: string, value: string) => {
@@ -1288,6 +1337,16 @@ export default function CheckoutPage() {
                       )}
                     </div>
                   </div>
+                  <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                      <label htmlFor="shippingCountry">Country *</label>
+                      <select id="shippingCountry" required value={shippingAddress.country} onChange={e => handleInputChange(setShippingAddress, "country", e.target.value)}>
+                        {countries.map(c => (
+                          <option key={c.value} value={c.value}>{c.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 </div>
                 {/* End of Address Details Section */}
 
@@ -1362,9 +1421,19 @@ export default function CheckoutPage() {
                       </div>
                     </div>
                     {/* Country field removed for Estonian-only addresses */}
-                    <div className={styles.formGroup}>
-                      <label htmlFor="billingPhone">Phone Number *</label>
-                      <input type="tel" id="billingPhone" required value={billingAddress.phone} onChange={e => handleInputChange(setBillingAddress, "phone", e.target.value)} autoComplete="tel" />
+                    <div className={styles.formRow}>
+                      <div className={styles.formGroup}>
+                        <label htmlFor="billingCountry">Country *</label>
+                        <select id="billingCountry" required value={billingAddress.country} onChange={e => handleInputChange(setBillingAddress, "country", e.target.value)}>
+                          {countries.map(c => (
+                            <option key={c.value} value={c.value}>{c.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className={styles.formGroup}>
+                        <label htmlFor="billingPhone">Phone Number *</label>
+                        <input type="tel" id="billingPhone" required value={billingAddress.phone} onChange={e => handleInputChange(setBillingAddress, "phone", e.target.value)} autoComplete="tel" />
+                      </div>
                     </div>
                   </>
                 )}

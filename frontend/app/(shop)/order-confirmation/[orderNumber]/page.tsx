@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import styles from './order-confirmation.module.css';
 import Image from 'next/image';
 import { fetchOrderByNumber } from '../../../services/orderService';
+import { fetchWithRefresh } from '../../../services/fetchWithRefresh';
 
 interface OrderItem {
     id: number;
@@ -54,6 +55,7 @@ export default function OrderConfirmationPage() {
 
     const [order, setOrder] = useState<OrderDetails | null>(null);
     const [loading, setLoading] = useState(true);
+    const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
     useEffect(() => {
         if (orderNumber) {
@@ -71,6 +73,19 @@ export default function OrderConfirmationPage() {
         }
     }, [orderNumber]);
 
+    // Check if user is logged in; show "View Your Orders" only to authenticated users
+    useEffect(() => {
+        const checkLogin = async () => {
+            try {
+                const res = await fetchWithRefresh('/api/account/me');
+                setIsLoggedIn(res.ok);
+            } catch (err) {
+                setIsLoggedIn(false);
+            }
+        };
+        checkLogin();
+    }, []);
+
     if (loading) {
         return (
             <div className={styles['confirmation-container']}>
@@ -82,11 +97,13 @@ export default function OrderConfirmationPage() {
     return (
         <div className={styles['confirmation-container']}>
             <div className={styles['success-icon']}>✓</div>
-            <h1 className={styles['confirmation-title']}>Order Confirmed!</h1>
+            <h1 className={styles['confirmation-title']}>{order ? `Order ${order.status}` : 'Order Status'}</h1>
             <p className={styles['order-number']}>Order #{orderNumber}</p>
 
             <p className={styles['confirmation-message']}>
-                Thank you for your purchase! We've sent a confirmation email to your inbox.
+                {order && (order.status === 'PROCESSING') ?
+                    "Your payment is being processed. You can cancel the order while it's being processed." :
+                    "Thank you for your purchase! We've sent a confirmation email to your inbox."}
             </p>
 
             {order && (
@@ -139,7 +156,26 @@ export default function OrderConfirmationPage() {
 
             <div className={styles['action-buttons']}>
                 <Link href="/shop" className={styles['btn-primary']}>Continue Shopping</Link>
-                <Link href="/account/orders" className={styles['btn-secondary']}>View Your Orders</Link>
+                {isLoggedIn && (
+                    <Link href="/account/orders" className={styles['btn-secondary']}>View Your Orders</Link>
+                )}
+                {order && (order.status === 'PROCESSING') && (
+                    <button
+                        className={styles['btn-secondary']}
+                        onClick={async () => {
+                            try {
+                                const res = await fetch(`/api/orders/${order.id}/cancel`, { method: 'POST' });
+                                if (!res.ok) throw new Error('Cancellation failed');
+                                const updated = await res.json();
+                                setOrder(updated);
+                                alert('Order cancelled successfully');
+                            } catch (err) {
+                                console.error('Cancel order failed', err);
+                                alert('Failed to cancel order');
+                            }
+                        }}
+                    >Cancel Order</button>
+                )}
             </div>
         </div>
     );

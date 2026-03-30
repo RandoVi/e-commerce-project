@@ -83,7 +83,7 @@ public class OrderFlowIntegrationTest {
                 OrderDTO orderDTO = new OrderDTO(
                                 1L,
                                 "order_123",
-                                OrderStatus.PENDING,
+                                OrderStatus.PROCESSING,
                                 List.of(),
                                 BigDecimal.ZERO,
                                 BigDecimal.ZERO,
@@ -160,7 +160,7 @@ public class OrderFlowIntegrationTest {
                 OrderDTO orderDTO = new OrderDTO(
                                 1L,
                                 "ORDER-123",
-                                kood.eshop.orders.entity.OrderStatus.PENDING,
+                                kood.eshop.orders.entity.OrderStatus.PROCESSING,
                                 List.of(),
                                 java.math.BigDecimal.ZERO,
                                 java.math.BigDecimal.ZERO,
@@ -195,7 +195,7 @@ public class OrderFlowIntegrationTest {
                 OrderDTO orderDTO = new OrderDTO(
                                 1L,
                                 "ORDER-123",
-                                kood.eshop.orders.entity.OrderStatus.PENDING,
+                                OrderStatus.PROCESSING,
                                 List.of(),
                                 java.math.BigDecimal.ZERO,
                                 java.math.BigDecimal.ZERO,

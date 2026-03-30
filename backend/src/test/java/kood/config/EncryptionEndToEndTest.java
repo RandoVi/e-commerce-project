@@ -70,7 +70,7 @@ class EncryptionEndToEndTest {
         testOrder.setShippingCost(BigDecimal.valueOf(10.00));
         testOrder.setTaxAmount(BigDecimal.valueOf(8.80));
         testOrder.setTotalAmount(BigDecimal.valueOf(118.79));
-        testOrder.setStatus(OrderStatus.PENDING);
+        testOrder.setStatus(OrderStatus.PROCESSING);
     }
 
     @Test

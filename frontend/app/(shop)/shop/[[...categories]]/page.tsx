@@ -101,7 +101,7 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
 
     setLoading(true);
 
-    const apiParams: Record<string, string> = {};
+    const apiParams: Record<string, string | string[]> = {};
 
     if (searchQuery) {
       apiParams.query = searchQuery;
@@ -132,9 +132,18 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
       apiParams.sort = backendSort;
     }
 
+    // Aggregate repeated params into arrays so fetchProducts can send repeated keys
     searchParams.forEach((value, key) => {
-      // Skip search (already handled as query), and sort (handled above)
-      if (key !== "search" && key !== "sort" && value) {
+      if (key === "search" || key === "sort") return; // already handled
+      if (!value) return;
+
+      if (apiParams[key]) {
+        if (Array.isArray(apiParams[key])) {
+          (apiParams[key] as string[]).push(value);
+        } else {
+          apiParams[key] = [apiParams[key] as string, value];
+        }
+      } else {
         apiParams[key] = value;
       }
     });
@@ -155,7 +164,7 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
     } finally {
       setLoading(false);
     }
-  }, [categoryId, categoryResolved, searchQuery, searchParams]);
+  }, [categoryId, categoryResolved, searchQuery, searchParamsString]);
 
   useEffect(() => {
     loadProducts();
@@ -165,7 +174,12 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
     return <ShopPageSkeleton />;
   }
 
-  const appliedFilters = Object.fromEntries(searchParams.entries());
+  // Build appliedFilters preserving repeated params as arrays
+  const appliedFilters: { [key: string]: string | string[] } = {};
+  for (const key of searchParams.keys()) {
+    const vals = searchParams.getAll(key);
+    appliedFilters[key] = vals.length > 1 ? vals : vals[0];
+  }
 
   // Handle sort change
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {

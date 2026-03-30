@@ -10,10 +10,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Random;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.Set;
+import java.nio.file.attribute.PosixFilePermissions;
 
 /**
  * Initializes the first super admin account on application startup if none
@@ -26,6 +33,8 @@ public class SuperAdminInitializer implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailHashService emailHashService;
+
+    private static final Logger logger = LoggerFactory.getLogger(SuperAdminInitializer.class);
 
     @Value("${app.admin.initial-email:admin@example.com}")
     private String initialAdminEmail;
@@ -48,13 +57,11 @@ public class SuperAdminInitializer implements CommandLineRunner {
         boolean superAdminExists = userRepository.findAll().stream()
                 .anyMatch(user -> user.isSuperAdmin());
 
-        System.out.println("[SuperAdminInitializer] Checking for SUPER_ADMIN users...");
-        System.out.println("[SuperAdminInitializer] Super admin exists: " + superAdminExists);
+        logger.info("Checking for SUPER_ADMIN users...");
+        logger.info("Super admin exists: {}", superAdminExists);
 
-        // Debug: print all users and their admin tiers
-        userRepository.findAll().forEach(user -> System.out.println("[SuperAdminInitializer] User: " + user.getEmail() +
-                ", adminTier: " + user.getAdminTier() +
-                ", requiresSetup: " + user.isRequiresAdminSetup()));
+        // Debug: log user counts (avoid printing emails in startup logs)
+        logger.debug("Existing users count: {}", userRepository.count());
 
         if (superAdminExists) {
             System.out.println("[SuperAdminInitializer] Super admin already exists. Skipping initialization.");
@@ -68,24 +75,21 @@ public class SuperAdminInitializer implements CommandLineRunner {
         UserInfo existingUser = userRepository.findByEmailHash(adminEmailHash).orElse(null);
 
         if (existingUser != null) {
-            System.out.println("[SuperAdminInitializer] Found existing user: " + initialAdminEmail +
-                    " with tier: " + existingUser.getAdminTier());
+            logger.info("Found existing user for initial admin email with tier: {}", existingUser.getAdminTier());
 
             // If user exists and is admin tier (ADMIN, not yet SUPER_ADMIN), promote them
             if (existingUser.isAdmin() && !existingUser.isSuperAdmin()) {
-                System.out.println("[SuperAdminInitializer] Promoting " + initialAdminEmail +
-                        " from ADMIN to SUPER_ADMIN");
+                logger.info("Promoting initial admin user from ADMIN to SUPER_ADMIN");
                 existingUser.setAdminTier(AdminTier.SUPER_ADMIN);
                 userRepository.save(existingUser);
-                System.out.println("[SuperAdminInitializer] Promotion complete. User is now SUPER_ADMIN");
+                logger.info("Promotion complete. User is now SUPER_ADMIN");
                 return;
             }
 
             // If already SUPER_ADMIN, no action needed (shouldn't happen due to first
             // check)
             if (existingUser.isSuperAdmin()) {
-                System.out.println("[SuperAdminInitializer] User " + initialAdminEmail +
-                        " is already SUPER_ADMIN");
+                logger.info("User is already SUPER_ADMIN");
                 return;
             }
         }
@@ -99,7 +103,7 @@ public class SuperAdminInitializer implements CommandLineRunner {
 
         // Create new super admin account as SUPER_ADMIN from the start
         // They will still need to complete setup (password + 2FA)
-        System.out.println("[SuperAdminInitializer] Creating new SUPER_ADMIN account: " + initialAdminEmail);
+        logger.info("Creating new SUPER_ADMIN account: {}", initialAdminEmail);
         UserInfo superAdmin = new UserInfo();
         superAdmin.setEmail(initialAdminEmail);
         superAdmin.setAuthType(AuthType.PASSWORD);
@@ -122,19 +126,33 @@ public class SuperAdminInitializer implements CommandLineRunner {
 
         userRepository.save(superAdmin);
 
-        System.out.println("\n");
-        System.out.println("=========================================================");
-        System.out.println("Super Admin Account Initialized");
-        System.out.println("=========================================================");
-        System.out.println("Email: " + initialAdminEmail);
-        System.out.println("Temporary Password: " + tempPassword);
-        System.out.println("=========================================================");
-        System.out.println("IMPORTANT: Save this temporary password securely!");
-        System.out.println("On first login, you will be required to:");
-        System.out.println("  1. Set a new permanent password (min 12 chars)");
-        System.out.println("  2. Enable 2FA (with backup codes)");
-        System.out.println("The temporary password will be invalidated after setup.");
-        System.out.println("=========================================================\n");
+        // Persist the temporary password to a local file with restrictive permissions
+        try {
+            Path out = Path.of("superadmin_temp.txt");
+            String content = "Email: " + initialAdminEmail + "\nTemporary Password: " + tempPassword + "\nExpires At: "
+                    + superAdmin.getTempPasswordExpiresAt() + "\n";
+            Files.writeString(out, content);
+            // Attempt to set POSIX permissions to rw------- where supported
+            try {
+                Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
+                Files.setPosixFilePermissions(out, perms);
+            } catch (UnsupportedOperationException ignored) {
+                // File system may not support POSIX permissions; that's okay for non-POSIX
+                // systems
+            }
+
+            logger.warn("Super admin initialized. Temporary credentials written to {}. Remove file after use.",
+                    out.toAbsolutePath());
+        } catch (Exception e) {
+            logger.warn("Super admin initialized but failed to write temporary credentials to file: {}",
+                    e.getMessage());
+            // Do not log the password; instruct operator to retrieve it via other means
+            logger.warn(
+                    "IMPORTANT: Temporary password was generated but could not be saved to disk. Retrieve it from application initialization flow.");
+        }
+
+        logger.warn(
+                "On first login, the super admin must set a new permanent password (min 12 chars) and enable 2FA. Temporary password expires in 48 hours.");
     }
 
     private String generateTemporaryPassword() {

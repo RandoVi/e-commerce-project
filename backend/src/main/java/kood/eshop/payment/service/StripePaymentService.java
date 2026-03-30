@@ -7,7 +7,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 
 import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
@@ -28,7 +31,10 @@ import org.springframework.context.annotation.Lazy;
  * Configured for sandbox/test mode by default
  */
 @Service
+@Profile("!test")
 public class StripePaymentService {
+
+    private static final Logger logger = LoggerFactory.getLogger(StripePaymentService.class);
 
     @Value("${stripe.secret.key}")
     private String stripeSecretKey;
@@ -168,7 +174,7 @@ public class StripePaymentService {
                 .getObject()
                 .orElse(null);
         if (paymentIntent != null) {
-            System.out.println("Payment succeeded for PaymentIntent: " + paymentIntent.getId());
+            logger.info("Payment succeeded for PaymentIntent: {}", paymentIntent.getId());
             orderService.handlePaymentWebhook(paymentIntent.getId(), "succeeded");
         }
     }
@@ -178,8 +184,9 @@ public class StripePaymentService {
                 .getObject()
                 .orElse(null);
         if (paymentIntent != null) {
-            System.out.println("Payment failed for PaymentIntent: " + paymentIntent.getId());
-            // Parse Stripe last_payment_error and map known decline codes to user-friendly messages
+            logger.info("Payment failed for PaymentIntent: {}", paymentIntent.getId());
+            // Parse Stripe last_payment_error and map known decline codes to user-friendly
+            // messages
             Object lastErrorObj = paymentIntent.getLastPaymentError();
             String friendlyMessage = getFriendlyMessageForLastError(lastErrorObj);
             orderService.handlePaymentWebhook(paymentIntent.getId(), "payment_failed", friendlyMessage);
@@ -187,7 +194,8 @@ public class StripePaymentService {
     }
 
     private String mapDeclineCodeToMessage(String code, String stripeMessage) {
-        if (code == null) return stripeMessage != null ? stripeMessage : "Payment failed.";
+        if (code == null)
+            return stripeMessage != null ? stripeMessage : "Payment failed.";
         switch (code) {
             case "insufficient_funds":
                 return "Your card has insufficient funds. Please use a different card or payment method.";
@@ -204,6 +212,8 @@ public class StripePaymentService {
             case "invalid_expiry_month":
             case "invalid_expiry_year":
                 return "The card expiration date is invalid. Please check and try again.";
+            case "generic_decline":
+                return "Your card was declined. Please try another payment method or contact your bank.";
             case "fraudulent":
                 return "This payment was flagged as potentially fraudulent. Please contact support or try another payment method.";
             default:
@@ -212,10 +222,12 @@ public class StripePaymentService {
     }
 
     private String extractJsonField(String json, String field) {
-        if (json == null || field == null) return null;
+        if (json == null || field == null)
+            return null;
         Pattern p = Pattern.compile("\"" + field + "\"\\s*:\\s*\"([^\"]+)\"");
         Matcher m = p.matcher(json);
-        if (m.find()) return m.group(1);
+        if (m.find())
+            return m.group(1);
         return null;
     }
 
@@ -225,7 +237,8 @@ public class StripePaymentService {
      */
     public String getFriendlyMessageForLastError(Object lastErrorObj) {
         String defaultMsg = "Payment failed. Please try another payment method.";
-        if (lastErrorObj == null) return defaultMsg;
+        if (lastErrorObj == null)
+            return defaultMsg;
         String json = lastErrorObj.toString();
         String declineCode = extractJsonField(json, "decline_code");
         String code = extractJsonField(json, "code");
@@ -238,13 +251,13 @@ public class StripePaymentService {
                 .getObject()
                 .orElse(null);
         if (paymentIntent != null) {
-            System.out.println("Payment canceled for PaymentIntent: " + paymentIntent.getId());
+            logger.info("Payment canceled for PaymentIntent: {}", paymentIntent.getId());
             orderService.handlePaymentWebhook(paymentIntent.getId(), "canceled");
         }
     }
 
     public void handleChargeRefunded(com.stripe.model.Event event) {
-        System.out.println("Charge refunded event received");
+        logger.info("Charge refunded event received");
         // Additional refund handling can be added here
     }
 }

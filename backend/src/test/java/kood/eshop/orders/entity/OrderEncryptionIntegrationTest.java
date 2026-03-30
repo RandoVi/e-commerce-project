@@ -65,7 +65,7 @@ class OrderEncryptionIntegrationTest {
         testOrder.setShippingCost(BigDecimal.valueOf(10.00));
         testOrder.setTaxAmount(BigDecimal.valueOf(8.80));
         testOrder.setTotalAmount(BigDecimal.valueOf(118.79));
-        testOrder.setStatus(OrderStatus.PENDING);
+        testOrder.setStatus(OrderStatus.PROCESSING);
     }
 
     @Test
@@ -224,7 +224,7 @@ class OrderEncryptionIntegrationTest {
         // Non-sensitive fields are not encrypted
         assertEquals(BigDecimal.valueOf(99.99), testOrder.getSubtotal());
         assertEquals("ORD-2026-001", testOrder.getOrderNumber());
-        assertEquals(OrderStatus.PENDING, testOrder.getStatus());
+        assertEquals(OrderStatus.PROCESSING, testOrder.getStatus());
     }
 
     @Test

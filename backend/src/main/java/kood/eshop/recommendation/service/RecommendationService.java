@@ -155,7 +155,9 @@ public class RecommendationService {
 
         logger.debug("Getting purchase history recommendations for user: {}", userId);
 
-        List<Order> userOrders = orderRepository.findByUserId(userId);
+        // Load orders with items and products to avoid lazy initialization outside
+        // transaction and N+1 problems
+        List<Order> userOrders = orderRepository.findByUserIdWithItemsAndProducts(userId);
         Set<Long> userPurchasedProductIds = userOrders.stream()
                 .flatMap(o -> o.getItems().stream())
                 .map(oi -> oi.getProduct().getId())

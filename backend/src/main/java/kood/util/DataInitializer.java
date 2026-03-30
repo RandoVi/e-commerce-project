@@ -26,6 +26,7 @@ import kood.eshop.product.repository.ProductTypeRepository;
 import kood.eshop.review.entity.Review;
 import kood.eshop.review.repository.ReviewRepository;
 import kood.security.auth.entity.UserInfo;
+import kood.eshop.orders.entity.ShippingAddress;
 
 import kood.security.auth.repository.UserRepository;
 import kood.security.encryption.EmailHashService;
@@ -1140,6 +1141,14 @@ public class DataInitializer {
                 if (userOpt.isEmpty()) {
                         UserInfo user = new UserInfo(email,
                                         passwordEncoder.encode("User123!"), List.of("USER"));
+                        // Basic profile fields useful for checkout autofill
+                        user.setName("Demo User");
+                        user.setFirstName("Demo");
+                        user.setLastName("User");
+
+                        // Example profile picture path (optional)
+                        user.setProfilePicture("/api/files/profile-demo.jpg");
+
                         user.setEmailVerified(true);
                         user.setEnabled(true);
                         user.setTwoFactorStatus(TwoFactorStatus.DISABLED);
@@ -1147,9 +1156,37 @@ public class DataInitializer {
                         user.setRequiresAdminSetup(false);
                         // Set email hash for O(1) lookup
                         user.setEmailHash(emailHash);
+
+                        // Prefill shipping and billing addresses so checkout can autofill
+                        ShippingAddress shipping = new ShippingAddress(
+                                        "Demo", // firstName
+                                        "User", // lastName
+                                        "123 Demo Street", // addressLine1
+                                        "Apt 4B", // addressLine2
+                                        "Helsinki", // city
+                                        "Uusimaa", // state
+                                        "00100", // postalCode
+                                        "FI", // country (ISO alpha-2)
+                                        "+358401234567" // phone
+                        );
+
+                        ShippingAddress billing = new ShippingAddress(
+                                        "Demo",
+                                        "User",
+                                        "123 Demo Street",
+                                        "Apt 4B",
+                                        "Helsinki",
+                                        "Uusimaa",
+                                        "00100",
+                                        "FI",
+                                        "+358401234567"
+                        );
+                        user.setShippingAddress(shipping);
+                        user.setBillingAddress(billing);
+
                         userRepository.save(user);
                         System.out.println(
-                                        "   ✓ Default test user ready (user@example.com as USER).");
+                                        "   ✓ Default test user ready (user@example.com as USER) with addresses.");
                 } else {
                         System.out.println(
                                         "   ✓ Default test user already exists (user@example.com as USER).");

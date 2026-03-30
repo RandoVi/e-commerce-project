@@ -41,7 +41,7 @@ type SortField = 'date' | 'status' | 'total';
 type SortDir = 'asc' | 'desc';
 
 const STATUS_ORDER: Record<string, number> = {
-  PENDING: 0, PAID: 1, PROCESSING: 2, SHIPPED: 3, DELIVERED: 4, FAILED: 5, CANCELLED: 6, REFUNDED: 7,
+  PROCESSING: 0, PAID: 1, SHIPPED: 2, DELIVERED: 3, FAILED: 4, CANCELLED: 5, REFUNDED: 6,
 };
 
 export default function AdminOrdersPage() {
@@ -58,7 +58,7 @@ export default function AdminOrdersPage() {
   const [createShippingAddress, setCreateShippingAddress] = useState({
     firstName: '', lastName: '', addressLine1: '', addressLine2: '', city: '', state: '', postalCode: '', country: '', phone: ''
   });
-  const [createItems, setCreateItems] = useState<{productId: number, quantity: number}[]>([]);
+  const [createItems, setCreateItems] = useState<{ productId: number, quantity: number }[]>([]);
   const [createProductId, setCreateProductId] = useState('');
   const [createQuantity, setCreateQuantity] = useState('1');
   const [createStatus, setCreateStatus] = useState('PAID');
@@ -302,9 +302,8 @@ export default function AdminOrdersPage() {
                       onChange={e => updateStatus(order.id, e.target.value)}
                       className={styles.statusSelect}
                     >
-                      <option value="PENDING">Pending</option>
-                      <option value="PAID">Paid</option>
                       <option value="PROCESSING">Processing</option>
+                      <option value="PAID">Paid</option>
                       <option value="SHIPPED">Shipped</option>
                       <option value="DELIVERED">Delivered</option>
                       <option value="FAILED">Failed</option>
@@ -372,9 +371,8 @@ export default function AdminOrdersPage() {
                       onChange={e => updateStatus(detailOrder.id, e.target.value)}
                       className={styles.statusSelect}
                     >
-                      <option value="PENDING">Pending</option>
-                      <option value="PAID">Paid</option>
                       <option value="PROCESSING">Processing</option>
+                      <option value="PAID">Paid</option>
                       <option value="SHIPPED">Shipped</option>
                       <option value="DELIVERED">Delivered</option>
                       <option value="FAILED">Failed</option>
@@ -459,9 +457,8 @@ export default function AdminOrdersPage() {
               <div className={styles.formGroup}>
                 <label>Initial Status</label>
                 <select value={createStatus} onChange={e => setCreateStatus(e.target.value)} className={styles.inputField}>
-                  <option value="PENDING">Pending</option>
-                  <option value="PAID">Paid</option>
                   <option value="PROCESSING">Processing</option>
+                  <option value="PAID">Paid</option>
                   <option value="SHIPPED">Shipped</option>
                   <option value="DELIVERED">Delivered</option>
                 </select>
@@ -469,15 +466,15 @@ export default function AdminOrdersPage() {
 
               <h3 className={styles.sectionTitle}>Shipping Address</h3>
               <div className={styles.addressGrid}>
-                <input placeholder="First Name *" value={createShippingAddress.firstName} onChange={e => setCreateShippingAddress({...createShippingAddress, firstName: e.target.value})} className={styles.inputField} />
-                <input placeholder="Last Name" value={createShippingAddress.lastName} onChange={e => setCreateShippingAddress({...createShippingAddress, lastName: e.target.value})} className={styles.inputField} />
-                <input placeholder="Address Line 1 *" value={createShippingAddress.addressLine1} onChange={e => setCreateShippingAddress({...createShippingAddress, addressLine1: e.target.value})} className={styles.inputField} />
-                <input placeholder="Address Line 2" value={createShippingAddress.addressLine2} onChange={e => setCreateShippingAddress({...createShippingAddress, addressLine2: e.target.value})} className={styles.inputField} />
-                <input placeholder="City *" value={createShippingAddress.city} onChange={e => setCreateShippingAddress({...createShippingAddress, city: e.target.value})} className={styles.inputField} />
-                <input placeholder="State" value={createShippingAddress.state} onChange={e => setCreateShippingAddress({...createShippingAddress, state: e.target.value})} className={styles.inputField} />
-                <input placeholder="Postal Code" value={createShippingAddress.postalCode} onChange={e => setCreateShippingAddress({...createShippingAddress, postalCode: e.target.value})} className={styles.inputField} />
-                <input placeholder="Country" value={createShippingAddress.country} onChange={e => setCreateShippingAddress({...createShippingAddress, country: e.target.value})} className={styles.inputField} />
-                <input placeholder="Phone" value={createShippingAddress.phone} onChange={e => setCreateShippingAddress({...createShippingAddress, phone: e.target.value})} className={styles.inputField} />
+                <input placeholder="First Name *" value={createShippingAddress.firstName} onChange={e => setCreateShippingAddress({ ...createShippingAddress, firstName: e.target.value })} className={styles.inputField} />
+                <input placeholder="Last Name" value={createShippingAddress.lastName} onChange={e => setCreateShippingAddress({ ...createShippingAddress, lastName: e.target.value })} className={styles.inputField} />
+                <input placeholder="Address Line 1 *" value={createShippingAddress.addressLine1} onChange={e => setCreateShippingAddress({ ...createShippingAddress, addressLine1: e.target.value })} className={styles.inputField} />
+                <input placeholder="Address Line 2" value={createShippingAddress.addressLine2} onChange={e => setCreateShippingAddress({ ...createShippingAddress, addressLine2: e.target.value })} className={styles.inputField} />
+                <input placeholder="City *" value={createShippingAddress.city} onChange={e => setCreateShippingAddress({ ...createShippingAddress, city: e.target.value })} className={styles.inputField} />
+                <input placeholder="State" value={createShippingAddress.state} onChange={e => setCreateShippingAddress({ ...createShippingAddress, state: e.target.value })} className={styles.inputField} />
+                <input placeholder="Postal Code" value={createShippingAddress.postalCode} onChange={e => setCreateShippingAddress({ ...createShippingAddress, postalCode: e.target.value })} className={styles.inputField} />
+                <input placeholder="Country" value={createShippingAddress.country} onChange={e => setCreateShippingAddress({ ...createShippingAddress, country: e.target.value })} className={styles.inputField} />
+                <input placeholder="Phone" value={createShippingAddress.phone} onChange={e => setCreateShippingAddress({ ...createShippingAddress, phone: e.target.value })} className={styles.inputField} />
               </div>
 
               <h3 className={styles.sectionTitle}>Order Items</h3>
@@ -492,7 +489,7 @@ export default function AdminOrdersPage() {
                   }
                 }} className={styles.addItemBtn}>Add Item</button>
               </div>
-              
+
               <ul className={styles.itemsList}>
                 {createItems.map((item, idx) => (
                   <li key={idx}>

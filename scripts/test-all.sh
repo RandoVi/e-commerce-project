@@ -35,6 +35,8 @@ BACKEND_TOTAL_TESTS=0
 BACKEND_PASSED_TESTS=0
 FRONTEND_TOTAL_TESTS=0
 FRONTEND_PASSED_TESTS=0
+BACKEND_PASSED=0
+FRONTEND_SKIPPED=0
 
 # Functions
 print_header() {
@@ -100,6 +102,12 @@ run_backend_tests() {
 	BACKEND_SKIPPED=$(grep -Eo 'Skipped: [0-9]+' backend-test-output.log | awk '{sum+=$2} END{print sum+0}')
 	BACKEND_FAILED_TESTS=$(awk '/Failed tests:/{flag=1;next}/^$/{flag=0}flag' backend-test-output.log | tr -d '\r')
 
+	# Compute passed tests for backend (avoid negative results)
+	BACKEND_PASSED=$(( ${BACKEND_TOTAL_TESTS:-0} - ${BACKEND_FAILURES:-0} - ${BACKEND_ERRORS:-0} - ${BACKEND_SKIPPED:-0} ))
+	if [ "$BACKEND_PASSED" -lt 0 ]; then
+		BACKEND_PASSED=0
+	fi
+
 	# Collect backend test source files (to double-check what's available)
 	if [ -d src/test/java ]; then
 		BACKEND_TEST_FILES=$(find src/test/java -type f -name '*Test*.java' -print 2>/dev/null | sed 's|^src/test/java/||')
@@ -125,18 +133,47 @@ run_backend_tests() {
 
 run_frontend_tests() {
 	print_section "Running frontend tests (pnpm test)"
-	if command -v pnpm &> /dev/null; then
-		(cd "$FRONTEND_DIR" && pnpm test) | tee "$PROJECT_DIR/frontend-test-output.log"
+	JEST_OUTPUT="$PROJECT_DIR/frontend-jest-results.json"
+	rm -f "$JEST_OUTPUT" "$PROJECT_DIR/frontend-test-output.log"
+	# Invoke the local Jest binary (preferred) or fall back to npx so flags are passed directly
+	if [ -x "$FRONTEND_DIR/node_modules/.bin/jest" ]; then
+		(cd "$FRONTEND_DIR" && "$FRONTEND_DIR/node_modules/.bin/jest" --json --outputFile="$JEST_OUTPUT") | tee "$PROJECT_DIR/frontend-test-output.log"
 		local status=${PIPESTATUS[0]}
 	else
-		(cd "$FRONTEND_DIR" && npm test) | tee "$PROJECT_DIR/frontend-test-output.log"
+		(cd "$FRONTEND_DIR" && npx jest --json --outputFile="$JEST_OUTPUT") | tee "$PROJECT_DIR/frontend-test-output.log"
 		local status=${PIPESTATUS[0]}
 	fi
-	# Parse Jest output
-	FRONTEND_TOTAL_TESTS=$(grep -Eo 'Tests: +[0-9]+ total' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
-	FRONTEND_FAILED=$(grep -Eo 'Tests: +[0-9]+ failed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
-	FRONTEND_PASSED=$(grep -Eo 'Tests: +[0-9]+ passed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
-	FRONTEND_FAILED_TESTS=$(awk '/Test Suites:.*failed/{flag=1;next}/^$/{flag=0}flag' "$PROJECT_DIR/frontend-test-output.log" | tr -d '\r')
+	# Prefer parsing the Jest JSON output (more reliable). Fallback to grepping the console log when JSON isn't available.
+	if [ -f "$JEST_OUTPUT" ]; then
+		if command -v node >/dev/null 2>&1; then
+			FRONTEND_TOTAL_TESTS=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('$JEST_OUTPUT','utf8')||'{}'); console.log(j.numTotalTests||0)")
+			FRONTEND_PASSED=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('$JEST_OUTPUT','utf8')||'{}'); console.log(j.numPassedTests||0)")
+			FRONTEND_FAILED=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('$JEST_OUTPUT','utf8')||'{}'); console.log(j.numFailedTests||0)")
+			FRONTEND_FAILED_TESTS=$(node -e "const fs=require('fs'); const j=JSON.parse(fs.readFileSync('$JEST_OUTPUT','utf8')||'{}'); (j.testResults||[]).filter(r=>r.status==='failed').map(r=>r.name).join('\\n')")
+			# Compute skipped tests for frontend (total - passed - failed)
+			FRONTEND_SKIPPED=$(( ${FRONTEND_TOTAL_TESTS:-0} - ${FRONTEND_PASSED:-0} - ${FRONTEND_FAILED:-0} ))
+			if [ "$FRONTEND_SKIPPED" -lt 0 ]; then
+				FRONTEND_SKIPPED=0
+			fi
+		else
+			# Fallback to grepping the console output
+			FRONTEND_TOTAL_TESTS=$(grep -Eo 'Tests: +[0-9]+ total' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+			FRONTEND_FAILED=$(grep -Eo 'Tests: +[0-9]+ failed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+			FRONTEND_PASSED=$(grep -Eo 'Tests: +[0-9]+ passed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+			FRONTEND_FAILED_TESTS=$(awk '/Test Suites:.*failed/{flag=1;next}/^$/{flag=0}flag' "$PROJECT_DIR/frontend-test-output.log" | tr -d '\\r')
+		fi
+	else
+		# No JSON file produced; fall back to grepping console output
+		FRONTEND_TOTAL_TESTS=$(grep -Eo 'Tests: +[0-9]+ total' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+		FRONTEND_FAILED=$(grep -Eo 'Tests: +[0-9]+ failed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+		FRONTEND_PASSED=$(grep -Eo 'Tests: +[0-9]+ passed' "$PROJECT_DIR/frontend-test-output.log" | awk '{sum+=$2} END{print sum+0}')
+		FRONTEND_FAILED_TESTS=$(awk '/Test Suites:.*failed/{flag=1;next}/^$/{flag=0}flag' "$PROJECT_DIR/frontend-test-output.log" | tr -d '\\r')
+		# Compute skipped for fallback case as well
+		FRONTEND_SKIPPED=$(( ${FRONTEND_TOTAL_TESTS:-0} - ${FRONTEND_PASSED:-0} - ${FRONTEND_FAILED:-0} ))
+		if [ "$FRONTEND_SKIPPED" -lt 0 ]; then
+			FRONTEND_SKIPPED=0
+		fi
+	fi
 
 	# Collect frontend test files available (to double-check what's available)
 	FRONTEND_TEST_FILES=$(find "$FRONTEND_DIR" -type f \( -name '*.test.*' -o -name '*.spec.*' \) -print 2>/dev/null | sed "s|$FRONTEND_DIR/||")
@@ -155,12 +192,12 @@ run_frontend_tests() {
 print_summary() {
 	echo -e "\n${MAGENTA}${BOLD}==================== TEST SUMMARY ====================${NC}"
 	echo -e "${CYAN}Backend:${NC}"
-	echo -e "  Total:   ${BOLD}${BACKEND_TOTAL_TESTS}${NC}  Failures: ${RED}${BACKEND_FAILURES}${NC}  Errors: ${RED}${BACKEND_ERRORS}${NC}  Skipped: ${YELLOW}${BACKEND_SKIPPED}${NC}"
+	echo -e "  Total:   ${BOLD}${BACKEND_TOTAL_TESTS}${NC}  Passed: ${GREEN}${BACKEND_PASSED}${NC}  Failures: ${RED}${BACKEND_FAILURES}${NC}  Errors: ${RED}${BACKEND_ERRORS}${NC}  Skipped: ${YELLOW}${BACKEND_SKIPPED}${NC}"
 	if [ "$BACKEND_FAILED_TESTS" != "" ]; then
 		echo -e "  ${RED}Failed tests:${NC}\n$BACKEND_FAILED_TESTS"
 	fi
 	echo -e "${CYAN}Frontend:${NC}"
-	echo -e "  Total:   ${BOLD}${FRONTEND_TOTAL_TESTS}${NC}  Passed: ${GREEN}${FRONTEND_PASSED}${NC}  Failed: ${RED}${FRONTEND_FAILED}${NC}"
+	echo -e "  Total:   ${BOLD}${FRONTEND_TOTAL_TESTS}${NC}  Passed: ${GREEN}${FRONTEND_PASSED}${NC}  Failed: ${RED}${FRONTEND_FAILED}${NC}  Skipped: ${YELLOW}${FRONTEND_SKIPPED}${NC}"
 	if [ "$FRONTEND_FAILED_TESTS" != "" ]; then
 		echo -e "  ${RED}Failed tests:${NC}\n$FRONTEND_FAILED_TESTS"
 	fi

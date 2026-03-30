@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  backend:
+    environment:
+      # Use 'test' profile for e2e/CI. This file is intended to be used together with
+      # the main docker-compose.yml via `-f docker-compose.yml -f docker-compose.test.yml`.
+      SPRING_PROFILES_ACTIVE: test
+    # Optionally expose additional envs for test runs
+    # For tests we keep the same ports; the load-tests will target localhost:8080

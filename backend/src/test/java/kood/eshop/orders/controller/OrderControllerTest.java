@@ -107,7 +107,7 @@ public class OrderControllerTest {
 		testOrder = new Order();
 		testOrder.setOrderNumber("ORDER-" + System.currentTimeMillis());
 		testOrder.setGuestEmail("test@example.com");
-		testOrder.setStatus(OrderStatus.PENDING);
+		testOrder.setStatus(OrderStatus.PROCESSING);
 		testOrder.setSubtotal(new BigDecimal("999.99"));
 		testOrder.setShippingCost(new BigDecimal("10.00"));
 		testOrder.setTaxAmount(new BigDecimal("79.99"));

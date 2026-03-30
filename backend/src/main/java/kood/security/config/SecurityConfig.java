@@ -65,6 +65,7 @@ public class SecurityConfig {
                                                                 "/api/address/validate",
                                                                 "/api/payment/intent",
                                                                 "/api/webhooks/stripe", "/api/orders/checkout",
+                                                                "/api/test/**",
                                                                 "/api/orders/confirm-payment", "/api/orders/details",
                                                                 "/api/orders/number/**", "/actuator/health",
                                                                 "/actuator/info")

@@ -8,6 +8,7 @@ import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.Refill;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,6 +19,12 @@ import org.springframework.stereotype.Service;
  * - Login attempt limiting
  * - Password reset limiting
  * - General request throttling
+ * 
+ * The service can be globally enabled/disabled via the `rate.limits.enabled`
+ * property
+ * (default true). This allows heavy load tests to temporarily disable rate
+ * limiting
+ * without changing production configuration files.
  */
 @Service
 public class RateLimitService {
@@ -32,27 +39,53 @@ public class RateLimitService {
     private static final int CHECKOUT_PER_MINUTE = 10;
     private static final int API_REQUESTS_PER_SECOND = 20;
 
+    private volatile boolean enabled;
+
+    public RateLimitService(@Value("${rate.limits.enabled:true}") boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
     public boolean isAllowed(String key) {
+        if (!enabled)
+            return true;
         return resolveBucket(key, RateLimitType.GENERAL).tryConsume(1);
     }
 
     public boolean isLoginAllowed(String key) {
+        if (!enabled)
+            return true;
         return resolveBucket("login:" + key, RateLimitType.LOGIN).tryConsume(1);
     }
 
     public boolean isPasswordResetAllowed(String key) {
+        if (!enabled)
+            return true;
         return resolveBucket("password-reset:" + key, RateLimitType.PASSWORD_RESET).tryConsume(1);
     }
 
     public boolean isCheckoutAllowed(String key) {
+        if (!enabled)
+            return true;
         return resolveBucket("checkout:" + key, RateLimitType.CHECKOUT).tryConsume(1);
     }
 
     public boolean isApiRequestAllowed(String key) {
+        if (!enabled)
+            return true;
         return resolveBucket("api:" + key, RateLimitType.API).tryConsume(1);
     }
 
     public long getRemainingTokens(String key, RateLimitType type) {
+        if (!enabled)
+            return Long.MAX_VALUE;
         String fullKey = switch (type) {
             case LOGIN -> "login:" + key;
             case PASSWORD_RESET -> "password-reset:" + key;

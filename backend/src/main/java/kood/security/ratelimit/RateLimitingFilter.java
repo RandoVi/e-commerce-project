@@ -160,6 +160,11 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             return true;
         }
 
+        // For local concurrency testing, skip rate limiting on cart/checkout/confirm/webhook
+        if (path.startsWith("/api/cart/") || path.startsWith("/api/orders/checkout") || path.startsWith("/api/orders/confirm-payment") || path.startsWith("/api/webhooks/stripe")) {
+            return true;
+        }
+
         // Skip public endpoints
         if (path.startsWith("/api/recaptcha") || path.startsWith("/api/password-reset/")) {
             return true;

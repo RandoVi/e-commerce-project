@@ -99,7 +99,8 @@ public class ProductControllerIntegrationTest {
 
         Page<FetchProductDTO> productPage = new PageImpl<>(Objects.requireNonNull(Collections.singletonList(product)));
 
-        when(productService.findProducts(any(), any(), any(), any(), any(), any(), any()))
+        when(productService.findProducts(any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(productPage);
 
         mockMvc.perform(get("/api/products/search").contentType(MediaType.APPLICATION_JSON))

@@ -46,7 +46,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             "/api/address/validate",
             "/api/payment/intent",
             "/api/webhooks/stripe",
-            "/api/orders/checkout",
+            "/api/test/**",
+            "/__test/**",
+            // Note: checkout should allow optional authentication so logged-in users
+            // are recognized. Do not include "/api/orders/checkout" here.
             "/api/orders/confirm-payment",
             "/api/orders/details",
             "/api/orders/number/**",
@@ -66,18 +69,31 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String path = request.getRequestURI();
-        // Skip public endpoints using AntPathMatcher
+        System.out.println("[JwtAuthFilter] incoming request URI: " + path);
+        // Determine whether this is a public endpoint (guests allowed)
+        boolean isPublic = false;
         for (String pattern : PUBLIC_ENDPOINTS) {
             boolean matches = pathMatcher.match(pattern, Objects.requireNonNull(path));
             if (matches) {
-                filterChain.doFilter(request, response);
-                return;
+                isPublic = true;
+                System.out.println("[JwtAuthFilter] matched public pattern: " + pattern + " for path: " + path);
+                break;
             }
         }
 
+        boolean isCheckout = pathMatcher.match("/api/orders/checkout", path);
+
         String accessToken = jwtService.extractTokenFromCookie(request, "access_token");
         String refreshToken = jwtService.extractTokenFromCookie(request, "refresh_token");
+
+        // If tokens are missing: allow the request for public endpoints (including
+        // cart)
+        // and for guest checkout; require tokens for protected endpoints.
         if (accessToken == null || refreshToken == null) {
+            if (isPublic || isCheckout) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"error\": \"Missing tokens\"}");
@@ -89,12 +105,20 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             username = jwtService.extractUsername(accessToken);
         } catch (ExpiredJwtException e) {
+            if (isPublic || isCheckout) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"error\": \"Token expired\"}");
             response.flushBuffer();
             return;
         } catch (Exception e) {
+            if (isPublic || isCheckout) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"error\": \"Invalid token\"}");
