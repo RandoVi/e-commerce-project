@@ -380,8 +380,8 @@ The repository contains a Spring Boot backend and a Next.js frontend; the includ
 ### 1 — Clone the repo
 
 ```bash
-git clone <repo-url> i-love-shopping1
-cd i-love-shopping1
+git clone <repo-url> i-love-shopping2
+cd i-love-shopping2
 ```
 
 ### 2 — Prepare environment & TLS (one-time)
@@ -437,8 +437,9 @@ Stripe (test keys + webhook secret)
 3. Copy the **Publishable key** (starts with `pk_test_...`) into your root `.env` as `STRIPE_PUBLISHABLE_KEY`.
 4. Copy the **Secret key** (starts with `sk_test_...`) into your root `.env` as `STRIPE_SECRET_KEY`.
 5. Configure webhooks:
-  - In the Dashboard go to **Developers → Webhooks** and create an endpoint for `https://localhost/api/webhooks/stripe` (or use the Stripe CLI to forward events locally).
-  - When you add the webhook, copy the **Signing secret** (starts with `whsec_...`) into your root `.env` as `STRIPE_WEBHOOK_SECRET`.
+
+- In the Dashboard go to **Developers → Webhooks** and create an endpoint for `https://localhost/api/webhooks/stripe` (or use the Stripe CLI to forward events locally).
+- When you add the webhook, copy the **Signing secret** (starts with `whsec_...`) into your root `.env` as `STRIPE_WEBHOOK_SECRET`.
 
 Quick local development with the Stripe CLI (recommended for forwarding webhooks):
 
@@ -450,9 +451,9 @@ stripe listen --forward-to localhost:8080/api/webhooks/stripe
 ```
 
 Notes:
+
 - Use Test mode keys for local development; do NOT commit real secret keys.
 - For testing card flows, use Stripe's test card numbers: https://stripe.com/docs/testing
-
 
 ### 4 — Start the stack (recommended)
 
