@@ -558,6 +558,12 @@ The platform includes comprehensive test suites covering:
 
 ### Running Tests
 
+**Payment Failure Tests**
+
+`https://docs.stripe.com/testing?testing-method=card-numbers#declined-payments`
+
+Test cards to simulate error-handling.
+
 **All Tests**
 
 ```bash
