@@ -64,12 +64,8 @@ public class AdminUserController {
 
 	/**
 	 * Enable/disable user account
-	 * Uses @PreAuthorize("isAuthenticated()") to override
-	 * class-level @PreAuthorize("hasRole('ADMIN')")
-	 * Actual authorization is enforced in the service layer
 	 */
 	@PutMapping("/{id}/status")
-	@PreAuthorize("isAuthenticated()")
 	public ResponseEntity<AdminUserDTO> updateStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
 		return ResponseEntity.ok(adminService.updateUserStatus(id, request.enabled));
 	}
@@ -77,12 +73,9 @@ public class AdminUserController {
 	/**
 	 * Promote a user to admin
 	 * Only existing admins can promote users, and they cannot promote themselves
-	 * Uses @PreAuthorize("isAuthenticated()") to override
-	 * class-level @PreAuthorize("hasRole('ADMIN')")
 	 * Actual authorization is enforced in the service layer
 	 */
 	@PostMapping("/{id}/promote-to-admin")
-	@PreAuthorize("isAuthenticated()")
 	public ResponseEntity<?> promoteUserToAdmin(
 			@PathVariable Long id,
 			@Valid @RequestBody PromoteUserRequest request,
@@ -101,12 +94,9 @@ public class AdminUserController {
 	/**
 	 * Demote an admin back to regular user
 	 * Only Super Admin can demote, and they cannot demote another Super Admin
-	 * Uses @PreAuthorize("isAuthenticated()") to override
-	 * class-level @PreAuthorize("hasRole('ADMIN')")
 	 * Actual authorization is enforced in the service layer
 	 */
 	@PostMapping("/{id}/demote-to-user")
-	@PreAuthorize("isAuthenticated()")
 	public ResponseEntity<?> demoteAdminToUser(
 			@PathVariable Long id,
 			@Valid @RequestBody DemoteRequest request,

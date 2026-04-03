@@ -15,7 +15,7 @@ import kood.eshop.review.service.ReviewService;
 
 @RestController
 @RequestMapping("/api/admin/reviews")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN','SUPPORT')")
 public class AdminReviewController {
 
 	@Autowired

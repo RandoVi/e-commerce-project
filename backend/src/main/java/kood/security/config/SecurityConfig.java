@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -56,7 +57,8 @@ public class SecurityConfig {
                                                                 "/api/recaptcha",
                                                                 "/api/password-reset/**", "/api/oauth/**",
                                                                 "/api/products/**", "/api/filters/**",
-                                                                "/api/categories/**", "/api/cart/**",
+                                                                "/api/cart/**",
+                                                                "/api/contact/**",
                                                                 "/api/reviews/**",
                                                                 "/api/recommendations/**",
                                                                 "/api/search/**",
@@ -68,7 +70,11 @@ public class SecurityConfig {
                                                                 "/api/test/**",
                                                                 "/api/orders/confirm-payment", "/api/orders/details",
                                                                 "/api/orders/number/**", "/actuator/health",
-                                                                "/actuator/info")
+                                                                "/actuator/info",
+                                                                "/api/admin/setup/superadmin-credentials")
+                                                .permitAll()
+                                                .requestMatchers(HttpMethod.GET, "/api/categories/**", "/api/brands/**",
+                                                                "/api/product-types/**")
                                                 .permitAll()
                                                 .requestMatchers("/api/admin/setup/**").authenticated()
                                                 .anyRequest().authenticated())

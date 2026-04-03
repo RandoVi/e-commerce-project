@@ -21,7 +21,7 @@ import kood.eshop.refund.service.RefundService;
  */
 @RestController
 @RequestMapping("/api/admin/orders")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN','SALES','SUPPORT')")
 public class AdminOrderController {
 
 	@Autowired
@@ -79,6 +79,7 @@ public class AdminOrderController {
 	 * Create an order manually
 	 */
 	@PostMapping
+	@PreAuthorize("hasRole('ADMIN')")
 	public ResponseEntity<OrderDTO> createOrder(
 			@Valid @RequestBody kood.eshop.admin.dto.AdminCreateOrderRequest request) {
 		return ResponseEntity.ok(adminService.createManualOrder(request));
@@ -88,6 +89,7 @@ public class AdminOrderController {
 	 * Delete an order
 	 */
 	@DeleteMapping("/{id}")
+	@PreAuthorize("hasRole('ADMIN')")
 	public ResponseEntity<Void> deleteOrder(@PathVariable Long id) {
 		adminService.deleteOrder(id);
 		return ResponseEntity.noContent().build();

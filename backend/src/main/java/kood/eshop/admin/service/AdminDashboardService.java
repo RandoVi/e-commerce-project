@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.apache.commons.csv.CSVFormat;
@@ -836,10 +837,39 @@ public class AdminDashboardService {
         @Transactional
         public AdminUserDTO updateUserRoles(Long userId, List<String> roles) {
                 Long nonNullUserId = Objects.requireNonNull(userId, "User id must not be null");
-                UserInfo user = userRepository.findById(nonNullUserId)
+                UserInfo targetUser = userRepository.findById(nonNullUserId)
                                 .orElseThrow(() -> new RuntimeException("User not found"));
-                user.setRoles(roles);
-                UserInfo saved = userRepository.save(user);
+
+                if (targetUser.isSuperAdmin()) {
+                        throw new IllegalArgumentException("Cannot modify roles for Super Admin account");
+                }
+
+                if (targetUser.isAdmin()) {
+                        throw new IllegalArgumentException("Use promote/demote workflow to change admin privileges");
+                }
+
+                Set<String> allowedRoleSet = Set.of("USER", "SALES", "SUPPORT");
+                List<String> normalizedRoles = roles == null
+                                ? new ArrayList<>()
+                                : roles.stream()
+                                                .filter(Objects::nonNull)
+                                                .map(String::trim)
+                                                .map(String::toUpperCase)
+                                                .filter(r -> !r.isBlank())
+                                                .distinct()
+                                                .collect(Collectors.toCollection(ArrayList::new));
+
+                boolean hasUnsupportedRole = normalizedRoles.stream().anyMatch(role -> !allowedRoleSet.contains(role));
+                if (hasUnsupportedRole) {
+                        throw new IllegalArgumentException("Unsupported role. Allowed roles: USER, SALES, SUPPORT");
+                }
+
+                if (!normalizedRoles.contains("USER")) {
+                        normalizedRoles.add("USER");
+                }
+
+                targetUser.setRoles(normalizedRoles);
+                UserInfo saved = userRepository.save(targetUser);
                 return toAdminUserDTO(saved);
         }
 

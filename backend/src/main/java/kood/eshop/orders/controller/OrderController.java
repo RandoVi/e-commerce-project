@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -124,9 +125,14 @@ public class OrderController {
      * POST /api/orders/{id}/cancel
      */
     @PostMapping("/{id}/cancel")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> cancelOrder(
             @PathVariable Long id,
             @AuthenticationPrincipal UserInfo user) {
+        if (user == null) {
+            return ResponseEntity.status(401)
+                    .body(new ErrorResponse("Authentication required"));
+        }
         try {
             OrderDTO order = orderService.cancelOrder(id);
             return ResponseEntity.ok(order);
@@ -146,6 +152,7 @@ public class OrderController {
      * PUT /api/orders/{id}/status
      */
     @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN','SALES','SUPPORT')")
     public ResponseEntity<?> updateOrderStatus(
             @PathVariable Long id,
             @RequestParam OrderStatus status) {
@@ -163,6 +170,7 @@ public class OrderController {
      * PUT /api/orders/{id}/tracking
      */
     @PutMapping("/{id}/tracking")
+    @PreAuthorize("hasAnyRole('ADMIN','SALES','SUPPORT')")
     public ResponseEntity<?> addTrackingInfo(
             @PathVariable Long id,
             @RequestParam String trackingNumber,

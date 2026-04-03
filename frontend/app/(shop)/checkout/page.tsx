@@ -996,6 +996,7 @@ export default function CheckoutPage() {
 
   return (
     <div className={styles.container} role="main">
+      <h1 className={styles.pageTitle}>Checkout</h1>
       {showConfirmDialog && (
         <div className={styles.modalOverlay}>
           <div className={styles.modalContent}>

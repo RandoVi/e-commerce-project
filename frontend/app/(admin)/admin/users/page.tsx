@@ -173,93 +173,113 @@ export default function AdminUsersPage() {
                     <li><strong>SUPER_ADMIN:</strong> Cannot be deleted or demoted. Can promote other users to admin.</li>
                     <li><strong>ADMIN:</strong> Can manage orders, products, and promote users. Must complete 2FA setup.</li>
                     <li><strong>USER:</strong> Regular user account. Can be promoted to admin with a reason.</li>
+                    <li><strong>SALES:</strong> Operational order-access role for order viewing and fulfillment tasks.</li>
+                    <li><strong>SUPPORT:</strong> Customer support role for order assistance and review moderation.</li>
                 </ul>
             </div>
 
-            <table className={styles.userTable}>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Admin Tier</th>
-                        <th>Roles</th>
-                        <th>2FA Status</th>
-                        <th>Account Status</th>
-                        <th>Setup</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {users.map(user => (
-                        <tr key={user.id} className={styles.tableRow}>
-                            <td className={styles.tableCell}>{user.firstName} {user.lastName}</td>
-                            <td className={styles.tableCell}>{user.email}</td>
-                            <td className={styles.tableCell}>
-                                {getAdminTierBadge(user.adminTier)}
-                            </td>
-                            <td className={styles.tableCell}>
-                                <div className={styles.roles}>
-                                    {user.roles.map(role => (
-                                        <span key={role} className={styles.roleBadge}>{role}</span>
-                                    ))}
-                                </div>
-                            </td>
-                            <td className={styles.tableCell}>
-                                {getTwoFactorStatusBadge(user.twoFactorStatus)}
-                            </td>
-                            <td className={styles.tableCell}>
-                                <span className={
-                                    `${styles.statusBadge} ${user.enabled ? styles.active : styles.disabled}`
-                                }>
-                                    {user.enabled ? 'Active' : 'Disabled'}
-                                </span>
-                            </td>
-                            <td className={styles.tableCell}>
-                                {user.requiresAdminSetup && (
-                                    <span className={styles.setupRequired}>
-                                        Setup Required
-                                    </span>
-                                )}
-                                {!user.requiresAdminSetup && user.adminTier && user.adminTier !== 'USER' && (
-                                    <span className={styles.setupComplete}>
-                                        ✓ Complete
-                                    </span>
-                                )}
-                            </td>
-                            <td className={styles.tableCell}>
-                                <div className={styles.actionButtons}>
-                                    <button
-                                        onClick={() => toggleStatus(user)}
-                                        className={
-                                            `${styles.btnToggle} ${user.enabled ? styles.disable : styles.enable}`
-                                        }
-                                    >
-                                        {user.enabled ? 'Disable' : 'Enable'}
-                                    </button>
-                                    {user.adminTier !== 'SUPER_ADMIN' && user.adminTier === 'USER' && (
-                                        <button
-                                            onClick={() => handlePromoteClick(user)}
-                                            disabled={!user.twoFactorEnabled}
-                                            title={!user.twoFactorEnabled ? '2FA must be enabled to promote to admin' : 'Promote user to admin'}
-                                            className={`${styles.btnRole} ${styles.btnPromote} ${!user.twoFactorEnabled ? styles.btnDisabled : ''}`}
-                                        >
-                                            Promote
-                                        </button>
-                                    )}
-                                    {user.adminTier === 'ADMIN' && (
-                                        <button
-                                            onClick={() => handleDemoteClick(user)}
-                                            className={`${styles.btnRole} ${styles.btnDemote}`}
-                                        >
-                                            Demote
-                                        </button>
-                                    )}
-                                </div>
-                            </td>
+            <div className={styles.tableWrapper}>
+                <table className={styles.userTable}>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Admin Tier</th>
+                            <th>Roles</th>
+                            <th>2FA Status</th>
+                            <th>Account Status</th>
+                            <th>Setup</th>
+                            <th>Actions</th>
                         </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {users.map(user => (
+                            <tr key={user.id} className={styles.tableRow}>
+                                <td className={styles.tableCell}>{user.firstName} {user.lastName}</td>
+                                <td className={styles.tableCell}>{user.email}</td>
+                                <td className={styles.tableCell}>
+                                    {getAdminTierBadge(user.adminTier)}
+                                </td>
+                                <td className={styles.tableCell}>
+                                    <div className={styles.roles}>
+                                        {user.roles.map(role => (
+                                            <span key={role} className={styles.roleBadge}>{role}</span>
+                                        ))}
+                                    </div>
+                                </td>
+                                <td className={styles.tableCell}>
+                                    {getTwoFactorStatusBadge(user.twoFactorStatus)}
+                                </td>
+                                <td className={styles.tableCell}>
+                                    <span className={
+                                        `${styles.statusBadge} ${user.enabled ? styles.active : styles.disabled}`
+                                    }>
+                                        {user.enabled ? 'Active' : 'Disabled'}
+                                    </span>
+                                </td>
+                                <td className={styles.tableCell}>
+                                    {user.requiresAdminSetup && (
+                                        <span className={styles.setupRequired}>
+                                            Setup Required
+                                        </span>
+                                    )}
+                                    {!user.requiresAdminSetup && user.adminTier && user.adminTier !== 'USER' && (
+                                        <span className={styles.setupComplete}>
+                                            ✓ Complete
+                                        </span>
+                                    )}
+                                </td>
+                                <td className={styles.tableCell}>
+                                    <div className={styles.actionButtons}>
+                                        <button
+                                            onClick={() => toggleStatus(user)}
+                                            className={
+                                                `${styles.btnToggle} ${user.enabled ? styles.disable : styles.enable}`
+                                            }
+                                        >
+                                            {user.enabled ? 'Disable' : 'Enable'}
+                                        </button>
+                                        {user.adminTier !== 'SUPER_ADMIN' && user.adminTier === 'USER' && (
+                                            <button
+                                                onClick={() => handlePromoteClick(user)}
+                                                disabled={!user.twoFactorEnabled}
+                                                title={!user.twoFactorEnabled ? '2FA must be enabled to promote to admin' : 'Promote user to admin'}
+                                                className={`${styles.btnRole} ${styles.btnPromote} ${!user.twoFactorEnabled ? styles.btnDisabled : ''}`}
+                                            >
+                                                Promote
+                                            </button>
+                                        )}
+                                        {user.adminTier === 'ADMIN' && (
+                                            <button
+                                                onClick={() => handleDemoteClick(user)}
+                                                className={`${styles.btnRole} ${styles.btnDemote}`}
+                                            >
+                                                Demote
+                                            </button>
+                                        )}
+                                        {user.adminTier === 'USER' && (
+                                            <>
+                                                <button
+                                                    onClick={() => toggleRole(user, 'SALES')}
+                                                    className={`${styles.btnToggle} ${user.roles.includes('SALES') ? styles.disable : styles.enable}`}
+                                                >
+                                                    {user.roles.includes('SALES') ? 'Remove SALES' : 'Add SALES'}
+                                                </button>
+                                                <button
+                                                    onClick={() => toggleRole(user, 'SUPPORT')}
+                                                    className={`${styles.btnToggle} ${user.roles.includes('SUPPORT') ? styles.disable : styles.enable}`}
+                                                >
+                                                    {user.roles.includes('SUPPORT') ? 'Remove SUPPORT' : 'Add SUPPORT'}
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
             {/* Audit Logs Section */}
             {users.length > 0 && (

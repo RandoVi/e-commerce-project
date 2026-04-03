@@ -1,381 +1,30 @@
-# I Love Shopping 2 - Commerce Platform
+# I Love Shopping 3
+
+Full-stack e-commerce platform with Spring Boot backend, Next.js frontend, guest checkout, admin dashboard, and comprehensive security hardening.
 
 ## Table of Contents
 
-- [Project Overview](#project-overview)
-- [Database Schema](#database-schema)
-- [Out-of-Stock Handling](#out-of-stock-handling)
-- [Checkout Flow](#checkout-flow)
-- [Payment Integration](#payment-integration)
-- [Setup Instructions](#setup-instructions)
-- [Testing & Verification](#testing--verification)
-
-## Project Overview
-
-I Love Shopping is a full-stack e-commerce platform featuring a modern shopping experience with guest and registered user support. This document guides users through testing the complete commerce functionality including shopping carts, checkout processes, and secure payment integration.
-
-**Supported Features:**
-
-- **Shopping Cart**: Guest & persistent user cart with real-time totals
-- **Checkout**: Single-page flow with address validation and order summary
-- **Payments**: Stripe sandbox integration with webhook callbacks
-- **Order Management**: Queue-based status updates (RabbitMQ), email notifications, and cancellation
-- **Security**: Encrypted sensitive data, PCI DSS compliance for payment handling
+- [Features](#-features) | [Quick Start](#quick-start) | [Testing](#-quick-testing) | [Documentation](#-documentation)
 
 ---
 
-## Database Schema
+## 🛍️ Features
 
-The platform implements the following core entities to support shopping and payment flows:
-
-### Entity Relationship Diagram
-
-```
-┌───────────────┐         ┌──────────────┐
-│    Product    │         │ ProductStock │
-├───────────────┤         ├──────────────┤
-│ id (PK)       │◄────────│ id (PK)      │
-│ name          │         │ productId(FK)│
-│ price         │         │ quantity     │
-│ description   │         │ reserved     │
-│ thumbnail     │         └──────────────┘
-└───────┬───────┘
-        │
-        │ 1:N
-        │
-┌───────▼───────────┐      ┌─────────────┐
-│   Cart/CartItem   │      │    User     │
-├───────────────────┤      ├─────────────┤
-│ id (PK)           │      │ id (PK)     │
-│ userId (FK)       │      │ email       │
-│ productId (FK)    │      │ password    │
-│ quantity          │      │ encrypted   │
-│ isGuest           │      └─────────────┘
-└───────┬───────────┘              △
-        │                          │
-        │ 1:N                      │ 1:N
-        │                          │
-        └──────────┬───────────────┘
-                   │
-            ┌──────▼──────────┐
-            │     Order       │
-            ├─────────────────┤
-            │ id (PK)         │
-            │ userId (FK)     │
-            │ status          │
-            │ createdAt       │
-            │ encrypted*      │
-            └──────┬──────────┘
-                   │
-        ┌──────────┼──────────┐
-        │          │          │
-    ┌───▼──┐  ┌───▼──┐  ┌───▼──┐
-    │OrderAddress │ │OrderItems│ │Payment │
-    ├────────┤ ├────────┤ ├────────┤
-    │encrypted*  │ │ qty    │ │cardLast4*│
-    │address │ │ amount │ │ status │
-    └────────┘  └────────┘  └────────┘
-
-    * Encrypted at rest
-```
-
-### Out-of-Stock Handling
-
-**Scenario: User Attempts to Add Out-of-Stock Item**
-
-- System checks `ProductStock.quantity - ProductStock.reserved`
-- If available quantity = 0:
-  - Item addition prevented
-  - Error message displayed (see Error Scenarios)
-  - "Notify Me" option offered to user
-
-**Scenario: Item Becomes Out-of-Stock While in Cart**
-
-- Checkout validation catches this
-- User notified before payment attempt
-- Option to proceed without item or remove it
-
-**Database-Level Prevention**
-
-- Stock reservation system:
-  1. Cart item added → no reservation yet
-  2. During checkout → quantity reserved
-  3. Payment succeeds → stock decremented, reservation cleared
-  4. Payment fails → reservation released
+**Storefront:** Product catalog, search, cart, checkout (guest & registered), order confirmation, reviews with ratings  
+**Admin:** Product/category/order/refund management, user roles, review moderation, bulk upload (JSON/CSV)  
+**Security:** OAuth 2FA, encrypted PII/addresses, token rotation, rate limiting, PCI DSS compliant payments  
+**Performance:** High-concurrency load testing (k6), optimized responsive design (320px–1440px)
 
 ---
-
-## Checkout Flow
-
-### Single-Page Checkout
-
-The checkout process is implemented as a single page with progressive disclosure:
-
-**Step 1: Shipping Information**
-
-```
-┌─ Checkout ──────────────────────────┐
-│ ✓ Cart Review  → Shipping → Payment │
-│                                     │
-│ Shipping Address                    │
-│ ┌──────────────────────────────┐   │
-│ │ Street Address [________]    │   │
-│ │ City [________] State [__]   │   │
-│ │ ZIP Code [_____] Country [__]│   │
-│ └──────────────────────────────┘   │
-│                                     │
-│         [Continue to Payment]       │
-└─────────────────────────────────────┘
-```
-
-**Step 2: Address Validation**
-
-- Regex validation: URI RFC 3986 format
-- Required fields: Street, City, State, ZIP, Country
-- Format validation: ZIP code (format: 12345 or 12345-6789)
-- Server-side validation (no trust in client input)
-
-**Step 3: Payment Information**
-
-```
-┌─ Checkout ──────────────────────────┐
-│ ✓ Cart Review → ✓ Shipping → Payment│
-│                                     │
-│ Payment Method                      │
-│ ⦿ Credit Card #1  ○ Credit Card #2 │
-│                                     │
-│ Card Information                    │
-│ ┌──────────────────────────────┐   │
-│ │ [Stripe Elements Form]       │   │
-│ │ Card Number, Expiry, CVC     │   │
-│ └──────────────────────────────┘   │
-│                                     │
-│         [Place Order]               │
-└─────────────────────────────────────┘
-```
-
-**Step 4: Order Summary**
-
-- All items, quantities, and individual costs displayed
-- Subtotal, tax, shipping, and total clearly shown
-- Shipping address confirmation
-- Payment method confirmation (last 4 digits only)
-
-### Checkout Form Details
-
-**Required Fields**
-
-- Email address (validated format)
-- Full Name
-- Shipping Address (street, city, state, zip, country)
-- Phone Number (optional but recommended)
-
-**Pre-fill for Logged-in Users**
-
-- Email: `${user.email}`
-- Name: `${user.firstName} ${user.lastName}` (if stored)
-- Address: From user profile (if previously saved)
-- Phone: From user profile (if available)
-
-**Form Submission**
-
-1. Client-side validation (email, phone format, required fields)
-2. Server-side validation (same checks + address format)
-3. Payment processing (Stripe tokenization)
-4. Order creation and status update
-
----
-
-## Payment Integration
-
-**Setup Requirements**
-
-```bash
-# ⚠️ Set Stripe keys before startup
-export STRIPE_SECRET_KEY='sk_test_...'
-export STRIPE_PUBLISHABLE_KEY='pk_test_...'
-export STRIPE_WEBHOOK_SECRET='whsec_test_...'
-docker compose up -d --build
-```
-
-### Secure Payment Processing
-
-**PCI DSS Compliance**
-
-- **No Card Details on Server**: Stripe Elements or similar tokenization used
-- **Card data never sent to backend**: Client submits token, backend processes token only
-- **Encrypted Transmission**: All communication over HTTPS
-- **No Storage of Card Data**: Only last 4 digits stored in `Payment` table for reference
-- **Compliance Explanation**: PCI DSS requires that applications not handling card data directly significantly reduce compliance scope. By using Stripe's hosted payment forms, we delegate card handling to a compliant third party, eliminating storage and processing of sensitive card details on our servers.
-
-### Card Validation
-
-**Client-Side Validation (Pre-Submission)**
-
-- **Card Number**: Luhn algorithm check, supported brand detection
-- **Expiry Date**: Format MM/YY, cannot be in the past
-- **CVV**: 3-4 digit numeric validation
-- Implementation: Stripe Elements handles this automatically
-
-**Form Validation Sequence**
-
-1. Card number valid (Luhn check)
-2. Expiry not expired
-3. CVV present and correct length
-4. Billing address ZIP matches (if configured)
-5. Form submission enabled only when all checks pass
-
-### Payment Flow
-
-**Successful Payment**
-
-```
-1. User submits checkout form
-2. Client creates Stripe token (card tokenization)
-3. Token sent to backend with order details
-4. Backend creates stripe.PaymentIntent(amount, currency, metadata)
-5. Backend responds with client_secret
-6. Client confirms payment with Stripe.confirmPayment(client_secret)
-7. Stripe processes charge and sends webhook: payment_intent.succeeded
-8. Backend receives webhook, transitions order to PAID
-9. Order processing begins (inventory update, email, etc.)
-10. User sees confirmation page with order details
-```
-
-**Webhook Callback Processing**
-
-- Backend endpoint: `POST /api/webhooks/stripe`
-- Validates webhook signature (STRIPE_WEBHOOK_SECRET)
-- Listens for:
-  - `payment_intent.succeeded` → Order status = PAID
-  - `payment_intent.payment_failed` → Order status = PAYMENT_FAILED
-- Publishes message to RabbitMQ for async processing
-- Returns 200 OK immediately (must be <5 seconds)
-
----
-
-## Order Management
-
-### Order Status Lifecycle
-
-```
-PROCESSING → PAID → PROCESSING → SHIPPED → DELIVERED
-         ↓
-    PAYMENT_FAILED (retryable)
-         ↓
-    PENDING (after retry)
-
-CANCELLED (can be cancelled from PROCESSING state only)
-```
-
-**Status Definitions**
-
-- **PROCESSING**: Order created, awaiting payment
-- **PAID**: Payment succeeded, order confirmed
-- **SHIPPED**: Order dispatched to shipping provider
-- **DELIVERED**: Delivery confirmed
-- **CANCELLED**: Order cancelled by user or admin
-- **PAYMENT_FAILED**: Payment declined (retryable)
-
-### Order Status Updates via RabbitMQ
-
-**Async Processing Pipeline**
-
-1. Webhook received: `payment_intent.succeeded`
-2. Order status updated to `PAID`
-3. Message published to RabbitMQ: `orders.payment.succeeded`
-4. Backend consumers listen and:
-   - Decrement inventory
-   - Update order status to `PROCESSING`
-   - Send email notification
-   - Publish: `orders.processing`
-5. Email consumer picks up and sends notification
-
-### Encryption Implementation
-
-**Java Implementation**
-
-```java
-// Converter applied to entity fields
-@Converter(autoApply = true)
-public class EncryptedStringConverter implements AttributeConverter<String, String> {
-
-    public String convertToDatabaseColumn(String attribute) {
-        if (attribute == null) return null;
-        byte[] encryptedBytes = encrypt(attribute, ENCRYPTION_KEY);
-        return Base64.encoder.encodeToString(encryptedBytes);
-    }
-
-    public String convertToEntityAttribute(String dbData) {
-        if (dbData == null) return null;
-        byte[] encryptedBytes = Base64.decoder.decode(dbData);
-        return decrypt(encryptedBytes, ENCRYPTION_KEY);
-    }
-}
-
-// Usage in Entity
-@Entity
-public class OrderAddress {
-    @Encrypted
-    private String street;
-
-    @Encrypted
-    private String city;
-
-    @Encrypted
-    private String zipCode;
-}
-```
-
-**Encryption Validation**
-
-- All encrypted fields marked with `@Encrypted` annotation
-- Converter auto-applies to these fields
-- Decryption tested in: `EncryptionEndToEndTest.java`
-- Key rotation policy: Change ENCRYPTION_KEY annually
-
-### PCI DSS Compliance Explanation
-
-**Why We Don't Store Card Data**
-
-1. Stripe handles Payment Card Industry compliance
-2. We never receive or process full card numbers
-3. Only merchant (last 4 digits) stored in our database
-4. Scope reduction: We're SAQ A (single form, token collection)
-
-**Compliance Checklist**
-
-- ✓ Using tokenized payments (Stripe Elements)
-- ✓ HTTPS for all communication
-- ✓ Secure password hashing (bcrypt)
-- ✓ Encryption of sensitive data at rest
-- ✓ No sensitive data in logs or error messages
-- ✓ Regular security testing (unit & integration tests)
-- ✓ Access control (authenticated endpoints only)
-
----
-
-## Setup Instructions
-
-### Prerequisites
-
-- Docker & Docker Compose
-- Node.js 18+ (for frontend development)
-- Java 21 LTS (for backend development)
-- Git
-
-### Initial Setup
-
-# I Love Shopping — Quick Dev Setup
-
-The repository contains a Spring Boot backend and a Next.js frontend; the included setup script performs common checks, generates TLS certs for localhost, copies environment variables.
 
 ## Quick Start
 
 ### Prerequisites
 
 - Docker + Docker Compose v2+
-- Any terminal on Linux or Windows (Git Bash recommended)
+- Node.js 18+ and `pnpm`
+- Java 21 LTS (optional, for local backend dev)
+- Git
 
 ### 1 — Clone the repo
 
@@ -546,54 +195,111 @@ Install dependencies and start the apps as follows:
 
 If you are not using nginx (the repo includes an nginx reverse-proxy for HTTPS at `https://localhost`), set the root `.env` to use `APP_BASE_URL=http://localhost:3000` so generated links and emails point to your locally-hosted frontend. When using nginx the storefront is typically available at `https://localhost`.
 
-## Testing & Verification
+## 🧪 Quick Testing
 
-### Test Coverage
-
-The platform includes comprehensive test suites covering:
-
-- **Unit Tests**: Cart calculations, payment logic, inventory checks
-- **Integration Tests**: Database operations, API endpoints
-- **End-to-End Tests**: Complete user flows (registration → checkout → payment)
-
-### Running Tests
-
-**Payment Failure Tests**
-
-`https://docs.stripe.com/testing?testing-method=card-numbers#declined-payments`
-
-Test cards to simulate error-handling.
-
-**All Tests**
+**Run all tests:**
 
 ```bash
-./scripts/test-all.sh
+./scripts/run-all-tests.sh backend   # Unit, API, security tests
+./scripts/run-all-tests.sh frontend  # Frontend unit & component tests
+./scripts/run-e2e.sh                 # End-to-end tests (full stack)
 ```
 
-**Backend Tests (Unit + Integration)**
+**Test key flows in UI:**
+| Flow | Steps |
+|------|-------|
+| **Guest Checkout** | Add product → Cart → Checkout (guest) → Stripe test card → Confirm |
+| **User Account** | Register (email verified) → Login with 2FA → Save address → Checkout |
+| **Admin** | Navigate `/admin` → Create product → Bulk upload CSV → View orders |
+| **Search & Filter** | Home → Search term → Apply filters → Sort results |
+| **Reviews** | Purchase product → Submit review (1-5 stars) → Vote helpful → Sort by votes |
+| **Load Test** | `bash load-tests/run-ultimate.sh` (test up to 5000 concurrent users) |
+
+**Evidence:**
+
+- Unit/API/Security tests: `backend/src/test/java/kood/{eshop,security,admin}/`
+- Frontend tests: `frontend/__tests__/`
+- Load test configs: `load-tests/*.js`
+- Super-admin credentials: See [docs/SUPERADMIN.md](docs/SUPERADMIN.md)
+
+---
+
+## 📊 Performance & Load Testing
+
+- **Suite**: Scripts in `load-tests/` evaluate the platform up to **3000 VUs**.
+- **Results**: Evidence for **Transaction Throughput (RPS)** and response-time thresholds (p95) in `load-tests/results/`.
+
+### Latest Run Analysis (2026-04-03)
+
+- **Smoke run evidence**:
+  - `load-tests/results/smoke_20260403_221508.json`
+  - `load-tests/results/smoke_20260403_221508.log`
+- **Rate-limiting evidence**:
+  - `load-tests/results/rate_limit_20260403_221713.log`
+
+Observed smoke metrics (`k6` summary export):
+
+- `http_reqs`: **30** total (**2.95 req/s**)
+- `http_req_duration` p95: **21.60ms**
+- `http_req_duration` average: **7.63ms**
+- `http_req_failed`: **30.00%**
+
+Interpretation:
+
+- Baseline latency is low (p95 < 25ms) under smoke traffic.
+- Functional success is below target due to endpoint-level failures in the smoke scenario (`products list 200` check failures).
+- Rate-limiting validation reached high concurrency and produced progressive load logs; keep this run as behavioral evidence while adding a shortened profile for deterministic CI exports.
+
+Recommended next actions:
+
+- Stabilize failing smoke route checks before treating smoke as a release gate.
+- Add a CI-friendly short profile for `rate-limiting-validation.js` (short stages + guaranteed JSON export).
+- Re-run smoke and rate-limit tests after fixes and track deltas in this section.
+
+## 🛡️ Security Hardening
+
+- **Encryption**: Shipping addresses and sensitive PII are encrypted before persistence.
+- **Rate Limiting**: Protected endpoints use a Token-bucket algorithm via Redis.
+
+## 📚 Documentation
+
+For detailed information, see:
+
+- **[Security & Data Model](docs/I-Love-Shopping1.md)** — JWT, 2FA, database schema, token rotation
+- **[Payment & Commerce](docs/I-Love-Shopping2.md)** — Checkout flow, Stripe integration, PCI DSS, order lifecycle
+- **[Super-Admin Setup](docs/SUPERADMIN.md)** — Temporary password retrieval on first startup
+- **[Role & Permission Matrix](docs/ROLE_PERMISSION_MATRIX.md)** — Least-privilege RBAC model and capability mapping
+- **[Entity Relationship Diagram](docs/assets/erd.png)** — Visual database schema
+
+---
+
+## ⚙️ Troubleshooting
+
+**Ports in use:**
 
 ```bash
-./scripts/run-all-tests.sh backend
-# or manually:
-cd backend
-mvn test
+sudo lsof -i :3000  # Check port 3000
 ```
 
-**Frontend Tests (Unit + Component)**
+**Database migrations failed:**
 
 ```bash
-./scripts/run-all-tests.sh frontend
-# or manually:
-cd frontend
-pnpm test
+docker compose logs -f backend
+docker compose down -v && docker compose up -d --build  # Fresh DB
 ```
 
-**E2E Tests (Full Stack)**
+**Certificate not trusted:**
 
 ```bash
-# Brings up test docker-compose stack, runs tests, tears down
-./scripts/run-e2e.sh
-
-# or run specific test
-./scripts/run-e2e.sh smoke-test.js
+./scripts/setup-https.sh
+# Import mkcert CA to browser: https://duckduckgo.com/?q=mkcert+browser+install
 ```
+
+---
+
+## References
+
+- Project root: Setup scripts in `scripts/`
+- RabbitMQ UI: http://localhost:15672 (guest/guest)
+- Mailpit (email testing): http://localhost:8025
+- Storefront: https://localhost (via nginx) or http://localhost:3000 (dev frontend)

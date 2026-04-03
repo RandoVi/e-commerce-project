@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from 'next/image';
 import { fetchWithRefresh } from "../../../services/fetchWithRefresh";
@@ -123,7 +123,7 @@ export default function OrdersPage() {
     return (
       <div className={styles.ordersPage}>
         <div className={styles.ordersContainer}>
-          <h2 className={styles.ordersHeader}>Your Orders</h2>
+          <h1 className={styles.ordersHeader}>Your Orders</h1>
           <OrdersListSkeleton number={3} />
         </div>
       </div>
@@ -136,7 +136,7 @@ export default function OrdersPage() {
     <div className={styles.ordersPage}>
       <div className={styles.ordersContainer}>
         <Link href="/account" className={styles.backButton}>← Back to Account</Link>
-        <h2 className={styles.ordersHeader}>Your Orders</h2>
+        <h1 className={styles.ordersHeader}>Your Orders</h1>
 
         {orders.length === 0 ? (
           <div className={styles.ordersEmpty}>
@@ -148,8 +148,9 @@ export default function OrdersPage() {
             {/* Controls */}
             <div className={styles.controls}>
               <div className={styles.filterGroup}>
-                <label className={styles.filterLabel}>Filter by Status:</label>
+                <label htmlFor="account-order-status-filter" className={styles.filterLabel}>Filter by Status:</label>
                 <select
+                  id="account-order-status-filter"
                   className={styles.filterSelect}
                   value={statusFilter}
                   onChange={e => setStatusFilter(e.target.value)}
@@ -170,143 +171,157 @@ export default function OrdersPage() {
                 <p>No orders match this filter.</p>
               </div>
             ) : (
-              <table className={styles.ordersTable}>
-                <thead className={styles.ordersTableHead}>
-                  <tr>
-                    <th className={styles.ordersTableHeader}>Order #</th>
-                    <th
-                      className={`${styles.ordersTableHeader} ${styles.sortable}`}
-                      onClick={() => handleSort("date")}
-                    >
-                      Date {sortIcon("date")}
-                    </th>
-                    <th
-                      className={`${styles.ordersTableHeader} ${styles.sortable}`}
-                      onClick={() => handleSort("status")}
-                    >
-                      Status {sortIcon("status")}
-                    </th>
-                    <th
-                      className={`${styles.ordersTableHeader} ${styles.sortable}`}
-                      onClick={() => handleSort("total")}
-                    >
-                      Total {sortIcon("total")}
-                    </th>
-                    <th className={styles.ordersTableHeader}>Items</th>
-                    <th className={styles.ordersTableHeader}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody className={styles.ordersTableBody}>
-                  {displayed.map(order => (
-                    <>
-                      <tr key={order.id} className={styles.ordersTableRow}>
-                        <td className={`${styles.ordersTableCell} ${styles.orderNumber}`}>
-                          {order.orderNumber}
-                        </td>
-                        <td className={`${styles.ordersTableCell} ${styles.orderDate}`}>
-                          {new Date(order.createdAt).toLocaleDateString("en-GB", {
-                            day: "2-digit", month: "short", year: "numeric"
-                          })}
-                        </td>
-                        <td className={styles.ordersTableCell}>
-                          <span className={`${styles.orderStatus} ${getStatusClass(order.status)}`}>
-                            {order.status.charAt(0) + order.status.slice(1).toLowerCase()}
-                          </span>
-                        </td>
-                        <td className={`${styles.ordersTableCell} ${styles.orderTotal}`}>
-                          ${order.totalAmount.toFixed(2)}
-                        </td>
-                        <td className={styles.ordersTableCell}>
-                          <span className={styles.itemCount}>{order.items.length} item{order.items.length !== 1 ? "s" : ""}</span>
-                        </td>
-                        <td className={styles.ordersTableCell}>
-                          <div className={styles.actionsCell}>
-                            <button
-                              className={styles.detailsBtn}
-                              onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
-                            >
-                              {expandedOrder === order.id ? "Hide" : "View Details"}
-                            </button>
-                            {["PENDING", "PAID", "PROCESSING"].includes(order.status) && (
+              <div className={styles.ordersTableWrapper}>
+                <table className={styles.ordersTable}>
+                  <thead className={styles.ordersTableHead}>
+                    <tr>
+                      <th className={styles.ordersTableHeader}>Order #</th>
+                      <th className={`${styles.ordersTableHeader} ${styles.sortable}`}>
+                        <button
+                          type="button"
+                          className={styles.sortButton}
+                          onClick={() => handleSort("date")}
+                          aria-label={`Sort by date ${sortField === "date" && sortDir === "asc" ? "descending" : "ascending"}`}
+                        >
+                          Date {sortIcon("date")}
+                        </button>
+                      </th>
+                      <th className={`${styles.ordersTableHeader} ${styles.sortable}`}>
+                        <button
+                          type="button"
+                          className={styles.sortButton}
+                          onClick={() => handleSort("status")}
+                          aria-label={`Sort by status ${sortField === "status" && sortDir === "asc" ? "descending" : "ascending"}`}
+                        >
+                          Status {sortIcon("status")}
+                        </button>
+                      </th>
+                      <th className={`${styles.ordersTableHeader} ${styles.sortable}`}>
+                        <button
+                          type="button"
+                          className={styles.sortButton}
+                          onClick={() => handleSort("total")}
+                          aria-label={`Sort by total ${sortField === "total" && sortDir === "asc" ? "descending" : "ascending"}`}
+                        >
+                          Total {sortIcon("total")}
+                        </button>
+                      </th>
+                      <th className={styles.ordersTableHeader}>Items</th>
+                      <th className={styles.ordersTableHeader}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className={styles.ordersTableBody}>
+                    {displayed.map(order => (
+                      <Fragment key={order.id}>
+                        <tr className={styles.ordersTableRow}>
+                          <td className={`${styles.ordersTableCell} ${styles.orderNumber}`}>
+                            {order.orderNumber}
+                          </td>
+                          <td className={`${styles.ordersTableCell} ${styles.orderDate}`}>
+                            {new Date(order.createdAt).toLocaleDateString("en-GB", {
+                              day: "2-digit", month: "short", year: "numeric"
+                            })}
+                          </td>
+                          <td className={styles.ordersTableCell}>
+                            <span className={`${styles.orderStatus} ${getStatusClass(order.status)}`}>
+                              {order.status.charAt(0) + order.status.slice(1).toLowerCase()}
+                            </span>
+                          </td>
+                          <td className={`${styles.ordersTableCell} ${styles.orderTotal}`}>
+                            ${order.totalAmount.toFixed(2)}
+                          </td>
+                          <td className={styles.ordersTableCell}>
+                            <span className={styles.itemCount}>{order.items.length} item{order.items.length !== 1 ? "s" : ""}</span>
+                          </td>
+                          <td className={styles.ordersTableCell}>
+                            <div className={styles.actionsCell}>
                               <button
-                                className={styles.cancelBtn}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleCancelOrder(order.id);
-                                }}
+                                className={styles.detailsBtn}
+                                onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
                               >
-                                Cancel
+                                {expandedOrder === order.id ? "Hide" : "View Details"}
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-
-                      {/* Expandable detail row */}
-                      {expandedOrder === order.id && (
-                        <tr key={`${order.id}-detail`} className={styles.detailRow}>
-                          <td colSpan={6} className={styles.detailCell}>
-                            <div className={styles.detailPanel}>
-                              <div className={styles.detailGrid}>
-
-                                {/* Items */}
-                                <div className={styles.detailSection}>
-                                  <h4 className={styles.detailSectionTitle}>🛍 Order Items</h4>
-                                  <div className={styles.detailItemsList}>
-                                    {order.items.map(item => (
-                                      <div key={item.id} className={styles.detailItem}>
-                                        {item.imageUrl && (
-                                          <Image
-                                            src={item.imageUrl}
-                                            alt={item.productName}
-                                            className={styles.detailItemImg}
-                                            width={40}
-                                            height={40}
-                                          />
-                                        )}
-                                        <div className={styles.detailItemInfo}>
-                                          <span className={styles.detailItemName}>{item.productName}</span>
-                                          <span className={styles.detailItemMeta}>
-                                            {item.quantity} × ${item.unitPrice.toFixed(2)}
-                                          </span>
-                                        </div>
-                                        <span className={styles.detailItemTotal}>
-                                          ${item.lineTotal.toFixed(2)}
-                                        </span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                  <div className={styles.detailTotals}>
-                                    <div className={styles.detailTotalRow}>
-                                      <span>Order Total</span>
-                                      <strong>${order.totalAmount.toFixed(2)}</strong>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Shipping address */}
-                                {order.shippingAddress && (
-                                  <div className={styles.detailSection}>
-                                    <h4 className={styles.detailSectionTitle}>📦 Shipping Address</h4>
-                                    <address className={styles.shippingAddress}>
-                                      <div>{order.shippingAddress.firstName} {order.shippingAddress.lastName}</div>
-                                      <div>{order.shippingAddress.addressLine1}</div>
-                                      {order.shippingAddress.addressLine2 && <div>{order.shippingAddress.addressLine2}</div>}
-                                      <div>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode}</div>
-                                      <div>{order.shippingAddress.country}</div>
-                                      {order.shippingAddress.phone && <div>📞 {order.shippingAddress.phone}</div>}
-                                    </address>
-                                  </div>
-                                )}
-                              </div>
+                              {["PENDING", "PAID", "PROCESSING"].includes(order.status) && (
+                                <button
+                                  className={styles.cancelBtn}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCancelOrder(order.id);
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
-                      )}
-                    </>
-                  ))}
-                </tbody>
-              </table>
+
+                        {/* Expandable detail row */}
+                        {expandedOrder === order.id && (
+                          <tr key={`${order.id}-detail`} className={styles.detailRow}>
+                            <td colSpan={6} className={styles.detailCell}>
+                              <div className={styles.detailPanel}>
+                                <div className={styles.detailGrid}>
+
+                                  {/* Items */}
+                                  <div className={styles.detailSection}>
+                                    <h4 className={styles.detailSectionTitle}>🛍 Order Items</h4>
+                                    <div className={styles.detailItemsList}>
+                                      {order.items.map(item => (
+                                        <div key={item.id} className={styles.detailItem}>
+                                          {item.imageUrl && (
+                                            <Image
+                                              src={item.imageUrl}
+                                              alt={item.productName}
+                                              className={styles.detailItemImg}
+                                              width={40}
+                                              height={40}
+                                            />
+                                          )}
+                                          <div className={styles.detailItemInfo}>
+                                            <span className={styles.detailItemName}>{item.productName}</span>
+                                            <span className={styles.detailItemMeta}>
+                                              {item.quantity} × ${item.unitPrice.toFixed(2)}
+                                            </span>
+                                          </div>
+                                          <span className={styles.detailItemTotal}>
+                                            ${item.lineTotal.toFixed(2)}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <div className={styles.detailTotals}>
+                                      <div className={styles.detailTotalRow}>
+                                        <span>Order Total</span>
+                                        <strong>${order.totalAmount.toFixed(2)}</strong>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Shipping address */}
+                                  {order.shippingAddress && (
+                                    <div className={styles.detailSection}>
+                                      <h4 className={styles.detailSectionTitle}>📦 Shipping Address</h4>
+                                      <address className={styles.shippingAddress}>
+                                        <div>{order.shippingAddress.firstName} {order.shippingAddress.lastName}</div>
+                                        <div>{order.shippingAddress.addressLine1}</div>
+                                        {order.shippingAddress.addressLine2 && <div>{order.shippingAddress.addressLine2}</div>}
+                                        <div>{order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.postalCode}</div>
+                                        <div>{order.shippingAddress.country}</div>
+                                        {order.shippingAddress.phone && <div>📞 {order.shippingAddress.phone}</div>}
+                                      </address>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </>
         )}

@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -27,6 +28,7 @@ public class ProductTypeController {
     private ProductTypeService productTypeService;
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductTypeDTO> createProductType(@Valid @RequestBody ProductTypeDTO productTypeDTO) {
         ProductTypeDTO createdProductType = productTypeService.createProductType(productTypeDTO);
         return new ResponseEntity<>(createdProductType, HttpStatus.CREATED);
@@ -46,6 +48,7 @@ public class ProductTypeController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ProductTypeDTO> updateProductType(@PathVariable Long id,
             @Valid @RequestBody ProductTypeDTO productTypeDetails) {
         try {
@@ -57,6 +60,7 @@ public class ProductTypeController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteProductType(@PathVariable Long id) {
         try {
             productTypeService.deleteProductType(id);
