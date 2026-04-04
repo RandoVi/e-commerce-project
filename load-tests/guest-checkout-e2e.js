@@ -29,6 +29,37 @@ const cartAddSuccess = new Rate('cart_add_success');
 const paymentSuccess = new Rate('payment_success');
 const guestCheckoutCounter = new Counter('guest_checkouts_attempted');
 
+function parseJsonBody(response) {
+  try {
+    return JSON.parse(response.body);
+  } catch (e) {
+    return null;
+  }
+}
+
+export function setup() {
+  const response = http.get(`${BASE_URL}/api/products?page=0&size=5`);
+
+  if (response.status !== 200) {
+    throw new Error(`Guest checkout preflight failed: /api/products returned ${response.status}`);
+  }
+
+  const payload = parseJsonBody(response);
+  const products = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.content) ? payload.content : []);
+
+  if (!products.length) {
+    throw new Error('Guest checkout preflight failed: no products available for checkout');
+  }
+
+  const selectedProductId = products[0] && products[0].id ? products[0].id : null;
+
+  if (!selectedProductId) {
+    throw new Error('Guest checkout preflight failed: first product has no id');
+  }
+
+  return { selectedProductId: selectedProductId };
+}
+
 export const options = {
   stages: [
     { duration: '30s', target: 10 },   // Ramp up to 10 users
@@ -49,18 +80,17 @@ export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
 };
 
-export default function () {
+export default function (data) {
   guestCheckoutCounter.add(1);
-  
+
   let products = [];
-  let selectedProductId = null;
-  let cartTotal = 0;
-  let clientSecret = null;
+  let selectedProductId = data && data.selectedProductId ? data.selectedProductId : null;
+  let cartId = null;
+  let paymentIntentId = null;
 
   // ===== STEP 1: Browse Products =====
   group('Product Discovery', () => {
-    // Get product list
-    let res = http.get(`${BASE_URL}/api/products?page=0&size=20`);
+    let res = http.get(`${BASE_URL}/api/products`);
     check(res, {
       'products list 200': (r) => r.status === 200,
       'products list has content': (r) => r.body.length > 0,
@@ -68,9 +98,9 @@ export default function () {
 
     if (res.status === 200) {
       try {
-        const data = JSON.parse(res.body);
-        products = data.content || [];
-        if (products.length > 0) {
+        const parsed = JSON.parse(res.body);
+        products = Array.isArray(parsed) ? parsed : (parsed && parsed.content ? parsed.content : []);
+        if (!selectedProductId && products.length > 0) {
           selectedProductId = products[Math.floor(Math.random() * Math.min(5, products.length))].id;
         }
       } catch (e) {
@@ -131,7 +161,7 @@ export default function () {
     if (res.status === 200) {
       try {
         const cart = JSON.parse(res.body);
-        cartTotal = cart.total || 0;
+        cartId = cart.id || null;
       } catch (e) {
         console.error('Failed to parse cart:', e);
       }
@@ -139,6 +169,11 @@ export default function () {
 
     sleep(0.5);
   });
+
+  if (!cartId) {
+    checkoutSuccess.add(false);
+    return;
+  }
 
   // ===== STEP 5: Initiate Checkout =====
   group('Checkout Initiation', () => {
@@ -150,7 +185,8 @@ export default function () {
     const shippingAddress = {
       firstName: 'Guest',
       lastName: 'User',
-      street: '123 Main Street',
+      addressLine1: '123 Main Street',
+      addressLine2: 'Unit 1',
       city: 'Test City',
       state: 'TS',
       postalCode: '12345',
@@ -161,9 +197,10 @@ export default function () {
     let res = http.post(
       `${BASE_URL}/api/orders/checkout`,
       JSON.stringify({
-        email: guestEmail,
+        guestEmail,
+        cartId,
         shippingAddress: shippingAddress,
-        shippingMethod: 'standard',
+        sameAsShipping: true,
       }),
       { headers: { 'Content-Type': 'application/json' } }
     );
@@ -176,7 +213,7 @@ export default function () {
     if (res.status === 200 || res.status === 201) {
       try {
         const checkout = JSON.parse(res.body);
-        clientSecret = checkout.clientSecret || checkout.client_secret;
+        paymentIntentId = checkout.paymentIntentId || checkout.payment_intent_id || null;
       } catch (e) {
         console.error('Failed to parse checkout response:', e);
       }
@@ -189,22 +226,11 @@ export default function () {
   });
 
   // ===== STEP 6: Confirm Payment =====
-  if (clientSecret) {
+  if (paymentIntentId) {
     group('Payment Confirmation', () => {
       const paymentStart = new Date();
 
-      // Simulate Stripe payment confirmation
-      // In production, this would use actual Stripe client-side code
-      const paymentPayload = {
-        clientSecret: clientSecret,
-        paymentMethodId: 'pm_card_visa', // Test card token
-      };
-
-      let res = http.post(
-        `${BASE_URL}/api/orders/confirm-payment`,
-        JSON.stringify(paymentPayload),
-        { headers: { 'Content-Type': 'application/json' } }
-      );
+      let res = http.post(`${BASE_URL}/api/orders/confirm-payment?paymentIntentId=${encodeURIComponent(paymentIntentId)}`);
 
       const success = res.status === 200 || res.status === 201;
       paymentSuccess.add(success);
@@ -220,6 +246,9 @@ export default function () {
 
       sleep(0.5);
     });
+  } else {
+    paymentSuccess.add(false);
+    checkoutSuccess.add(false);
   }
 
   // Random think time between iterations
@@ -231,12 +260,21 @@ export default function () {
  */
 export function handleSummary(data) {
   const metrics = data.metrics;
-  const checkoutSuccessRate = (metrics.checkout_success?.values?.rate || 0) * 100;
-  const cartSuccessRate = (metrics.cart_add_success?.values?.rate || 0) * 100;
-  const paymentSuccessRate = (metrics.payment_success?.values?.rate || 0) * 100;
-  const p95ResponseTime = metrics.http_req_duration?.values?.['p(95)'] || 0;
-  const p99ResponseTime = metrics.http_req_duration?.values?.['p(99)'] || 0;
-  const failureRate = (metrics.http_req_failed?.values?.rate || 0) * 100;
+  const metricRate = (name) => {
+    const metric = metrics[name];
+    return metric && metric.values && typeof metric.values.rate === 'number' ? metric.values.rate : 0;
+  };
+  const metricValue = (name, key) => {
+    const metric = metrics[name];
+    return metric && metric.values && typeof metric.values[key] === 'number' ? metric.values[key] : 0;
+  };
+
+  const checkoutSuccessRate = metricRate('checkout_success') * 100;
+  const cartSuccessRate = metricRate('cart_add_success') * 100;
+  const paymentSuccessRate = metricRate('payment_success') * 100;
+  const p95ResponseTime = metricValue('http_req_duration', 'p(95)');
+  const p99ResponseTime = metricValue('http_req_duration', 'p(99)');
+  const failureRate = metricRate('http_req_failed') * 100;
 
   let summary = '\n';
   summary += '╔════════════════════════════════════════════════════════════════╗\n';
@@ -255,9 +293,9 @@ export function handleSummary(data) {
   summary += `  5000ms Threshold:      ${p95ResponseTime > 5000 ? '❌ EXCEEDED' : '✅ PASSED'}\n\n`;
 
   summary += '📈 THROUGHPUT:\n';
-  summary += `  Total Requests:        ${metrics.http_reqs?.values?.count || 0}\n`;
-  summary += `  Requests/Second:       ${(metrics.http_reqs?.values?.rate || 0).toFixed(2)}\n`;
-  summary += `  Guest Checkouts:       ${metrics.guest_checkouts_attempted?.values?.value || 0}\n\n`;
+  summary += `  Total Requests:        ${metricValue('http_reqs', 'count')}\n`;
+  summary += `  Requests/Second:       ${metricRate('http_reqs').toFixed(2)}\n`;
+  summary += `  Guest Checkouts:       ${metricValue('guest_checkouts_attempted', 'value')}\n\n`;
 
   // Threshold violations
   const violations = [];

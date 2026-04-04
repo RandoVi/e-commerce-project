@@ -160,8 +160,14 @@ public class AdminProductController {
 	 */
 	@DeleteMapping("/{id}")
 	public ResponseEntity<?> deleteProduct(@PathVariable Long id) {
-		adminService.deleteProduct(id);
-		return ResponseEntity.ok().build();
+		try {
+			adminService.deleteProduct(id);
+			return ResponseEntity.ok().build();
+		} catch (IllegalStateException e) {
+			return ResponseEntity.status(409).body(e.getMessage());
+		} catch (RuntimeException e) {
+			return ResponseEntity.badRequest().body("Product deletion failed");
+		}
 	}
 
 	/**
@@ -172,6 +178,15 @@ public class AdminProductController {
 	@PostMapping("/bulk-upload-csv")
 	public ResponseEntity<BulkUploadResult> bulkUploadCsv(@RequestParam("file") MultipartFile file) {
 		try {
+			if (file == null || file.isEmpty()) {
+				return ResponseEntity.badRequest().build();
+			}
+
+			String originalName = file.getOriginalFilename();
+			if (originalName == null || !originalName.toLowerCase().endsWith(".csv")) {
+				return ResponseEntity.badRequest().build();
+			}
+
 			BulkUploadResult result = adminService.bulkUploadProductsCsv(file);
 			return ResponseEntity.ok(result);
 		} catch (Exception e) {
@@ -266,6 +281,11 @@ public class AdminProductController {
 		try {
 			if (csvFile.isEmpty()) {
 				return ResponseEntity.badRequest().body("CSV file is required");
+			}
+
+			String originalName = csvFile.getOriginalFilename();
+			if (originalName == null || !originalName.toLowerCase().endsWith(".csv")) {
+				return ResponseEntity.badRequest().body("Invalid CSV file");
 			}
 
 			BulkUploadResult result = bulkUploadWithFilesService.bulkUploadCsvWithFiles(csvFile, imageFiles);

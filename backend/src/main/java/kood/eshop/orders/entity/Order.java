@@ -9,6 +9,7 @@ import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -20,6 +21,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import kood.config.EncryptedStringConverter;
 import kood.security.auth.entity.UserInfo;
 import kood.eshop.payment.entity.PaymentTransaction;
 
@@ -38,6 +40,7 @@ public class Order {
     @JoinColumn(name = "user_id")
     private UserInfo user;
 
+    @Convert(converter = EncryptedStringConverter.class)
     private String guestEmail;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -83,12 +86,15 @@ public class Order {
 
     // Payment info
     private String paymentIntentId; // Stripe payment intent ID
+    @Convert(converter = EncryptedStringConverter.class)
     private String paymentMethod; // card, paypal, etc.
     private Instant paidAt;
     private Instant reservationExpiryAt; // When product reservation expires (15 min after order creation)
 
     // Shipping info
+    @Convert(converter = EncryptedStringConverter.class)
     private String trackingNumber;
+    @Convert(converter = EncryptedStringConverter.class)
     private String shippingCarrier;
     private Instant shippedAt;
     private Instant deliveredAt;
@@ -99,9 +105,12 @@ public class Order {
     private Instant updatedAt;
 
     // Notes
+    @Convert(converter = EncryptedStringConverter.class)
     private String customerNotes;
+    @Convert(converter = EncryptedStringConverter.class)
     private String adminNotes;
     // Payment failure message (user-facing friendly message mapped from Stripe decline codes)
+    @Convert(converter = EncryptedStringConverter.class)
     private String paymentFailureMessage;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)

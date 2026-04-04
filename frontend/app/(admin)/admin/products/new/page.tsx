@@ -1,7 +1,7 @@
 "use client";
 import styles from './page.module.css';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchWithRefresh } from '../../../../services/fetchWithRefresh';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -33,6 +33,7 @@ export default function NewProductPage() {
 
     const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
+        previewUrls.forEach((url) => URL.revokeObjectURL(url));
         setImages(files);
 
         // Create preview URLs
@@ -41,11 +42,18 @@ export default function NewProductPage() {
     };
 
     const removeImage = (index: number) => {
+        URL.revokeObjectURL(previewUrls[index]);
         const newImages = images.filter((_, i) => i !== index);
         const newPreviewUrls = previewUrls.filter((_, i) => i !== index);
         setImages(newImages);
         setPreviewUrls(newPreviewUrls);
     };
+
+    useEffect(() => {
+        return () => {
+            previewUrls.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [previewUrls]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -53,6 +61,24 @@ export default function NewProductPage() {
         setError(null);
 
         try {
+            const price = Number(formData.price);
+            const quantity = Number(formData.quantity);
+            const lengthMm = Number(formData.lengthMm);
+            const widthMm = Number(formData.widthMm);
+            const heightMm = Number(formData.heightMm);
+            const weightGrams = Number(formData.weightGrams);
+
+            if (!Number.isFinite(price) || price <= 0 ||
+                !Number.isInteger(quantity) || quantity < 0 ||
+                !Number.isInteger(lengthMm) || lengthMm <= 0 ||
+                !Number.isInteger(widthMm) || widthMm <= 0 ||
+                !Number.isInteger(heightMm) || heightMm <= 0 ||
+                !Number.isInteger(weightGrams) || weightGrams <= 0) {
+                setError('Please provide valid numeric values for price, quantity, dimensions, and weight.');
+                setSubmitting(false);
+                return;
+            }
+
             const hasImages = images.length > 0;
             let res: Response;
 
@@ -85,16 +111,16 @@ export default function NewProductPage() {
                     body: JSON.stringify({
                         name: formData.name,
                         description: formData.description,
-                        price: formData.price,
-                        quantity: formData.quantity,
+                        price,
+                        quantity,
                         sku: formData.sku,
-                        categoryId: formData.categoryId || null,
+                        categoryId: formData.categoryId ? Number(formData.categoryId) : null,
                         brand: formData.brand || null,
                         imageUrls: [],
-                        lengthMm: formData.lengthMm,
-                        widthMm: formData.widthMm,
-                        heightMm: formData.heightMm,
-                        weightGrams: formData.weightGrams
+                        lengthMm,
+                        widthMm,
+                        heightMm,
+                        weightGrams
                     })
                 });
             }

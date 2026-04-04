@@ -90,7 +90,10 @@ public class EncryptedStringConverter implements AttributeConverter<String, Stri
         try {
             return getEncryptor().decrypt(dbData);
         } catch (Exception e) {
-            throw new RuntimeException("Error decrypting field: " + e.getMessage(), e);
+            // Backward compatibility: older rows may still contain legacy plaintext.
+            // Return the stored value so the application can read and gradually re-save it
+            // through the encrypted path without breaking existing data.
+            return dbData;
         }
     }
 

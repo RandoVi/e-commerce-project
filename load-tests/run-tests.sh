@@ -4,6 +4,7 @@
 # This script runs all k6 load test scenarios and generates a performance report
 
 set -e
+set -o pipefail
 
 BACKEND_URL="${BASE_URL:-http://localhost:8080}"
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,6 +49,7 @@ echo -e "\n${YELLOW}Results will be saved to: $OUTPUT_DIR${NC}"
 declare -a SCENARIOS=(
     "smoke-test"
     "guest-checkout-e2e"
+    "authenticated-checkout-e2e"
     "rate-limiting-validation"
     "threshold-breakpoint-test"
 )
@@ -55,6 +57,7 @@ declare -a SCENARIOS=(
 declare -a SCENARIO_NAMES=(
     "🚦 Smoke Test"
     "👤 Guest Checkout E2E"
+    "🔐 Authenticated Checkout E2E"
     "🛡️  Rate Limiting Validation"
     "📈 5s Breakpoint Threshold"
 )

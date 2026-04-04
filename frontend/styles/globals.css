@@ -83,6 +83,8 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -105,6 +107,7 @@ body {
   color: var(--foreground);
   line-height: 1.6;
   overflow-x: hidden;
+  overflow-wrap: anywhere;
 }
 
 main {
@@ -138,12 +141,31 @@ img {
 button {
   font-family: inherit;
   cursor: pointer;
+  white-space: normal;
 }
 
 input,
 textarea,
 select {
   font-family: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+li,
+td,
+th,
+label,
+a,
+button,
+summary {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Focus styles for accessibility - Enhanced */

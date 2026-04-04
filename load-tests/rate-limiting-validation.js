@@ -84,21 +84,41 @@ export default function () {
 
   // Test checkout endpoint (separate rate limit bucket)
   group('Checkout Requests', () => {
+    const cartRes = http.get(`${BASE_URL}/api/cart`, {
+      headers: { 'X-Forwarded-For': clientIp },
+    });
+
+    let cartId = null;
+    if (cartRes.status === 200) {
+      try {
+        const cart = JSON.parse(cartRes.body);
+        cartId = cart.id || null;
+      } catch (e) {
+        cartId = null;
+      }
+    }
+
+    if (!cartId) {
+      return;
+    }
+
     const res = http.post(
       `${BASE_URL}/api/orders/checkout`,
       JSON.stringify({
-        email: `${userId}@example.com`,
+        guestEmail: `${userId}@example.com`,
+        cartId,
         shippingAddress: {
           firstName: 'Test',
           lastName: 'User',
-          street: '123 Main',
+          addressLine1: '123 Main',
+          addressLine2: 'Apt 1',
           city: 'City',
           state: 'ST',
           postalCode: '12345',
           country: 'US',
           phone: '555-0000',
         },
-        shippingMethod: 'standard',
+        sameAsShipping: true,
       }),
       {
         headers: {

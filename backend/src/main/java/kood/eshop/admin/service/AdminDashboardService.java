@@ -3,6 +3,7 @@ package kood.eshop.admin.service;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -52,6 +53,7 @@ import kood.eshop.product.repository.ProductCategoryRepository;
 import kood.eshop.product.repository.ProductRepository;
 import kood.eshop.review.entity.Review;
 import kood.eshop.review.repository.ReviewRepository;
+import kood.eshop.upload.service.FileUploadService;
 import kood.security.auth.entity.UserInfo;
 import kood.security.auth.repository.UserRepository;
 import kood.security.encryption.EmailHashService;
@@ -69,6 +71,7 @@ public class AdminDashboardService {
         private final ProductBrandRepository brandRepository;
         private final OrderService orderService;
         private final EmailHashService emailHashService;
+        private final FileUploadService fileUploadService;
 
         private static final int LOW_STOCK_THRESHOLD = 10;
 
@@ -76,7 +79,8 @@ public class AdminDashboardService {
                         UserRepository userRepository, ReviewRepository reviewRepository,
                         ProductCategoryRepository categoryRepository,
                         ProductBrandRepository brandRepository,
-                        OrderService orderService, EmailHashService emailHashService) {
+                        OrderService orderService, EmailHashService emailHashService,
+                        FileUploadService fileUploadService) {
                 this.orderRepository = orderRepository;
                 this.productRepository = productRepository;
                 this.userRepository = userRepository;
@@ -85,6 +89,7 @@ public class AdminDashboardService {
                 this.brandRepository = brandRepository;
                 this.orderService = orderService;
                 this.emailHashService = emailHashService;
+                this.fileUploadService = fileUploadService;
         }
 
         /**
@@ -339,12 +344,17 @@ public class AdminDashboardService {
         @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
 
         public AdminProductDTO createProduct(CreateProductRequest request) {
+                String normalizedSku = request.sku().trim();
+                if (productRepository.findBySkuIgnoreCase(normalizedSku).isPresent()) {
+                        throw new IllegalArgumentException("A product with this SKU already exists");
+                }
+
                 Product product = new Product();
                 product.setName(request.name());
                 product.setDescription(request.description());
                 product.setPrice(request.price());
                 product.setQuantity(request.quantity());
-                product.setSku(request.sku());
+                product.setSku(normalizedSku);
                 product.setCreatedAt(Instant.now());
 
                 // Require and validate dimensions and weight
@@ -362,10 +372,11 @@ public class AdminDashboardService {
                 }
 
                 if (request.brand() != null && !request.brand().isBlank()) {
-                        ProductBrand brand = brandRepository.findByName(request.brand())
+                        String trimmedBrand = request.brand().trim();
+                        ProductBrand brand = brandRepository.findByName(trimmedBrand)
                                         .orElseGet(() -> {
                                                 ProductBrand newBrand = new ProductBrand();
-                                                newBrand.setName(request.brand());
+                                                newBrand.setName(trimmedBrand);
                                                 newBrand.setCreatedAt(Instant.now());
                                                 return brandRepository.save(newBrand);
                                         });
@@ -375,7 +386,7 @@ public class AdminDashboardService {
                 Product saved = productRepository.save(product);
 
                 if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
-                        replaceProductImages(saved, request.imageUrls());
+                        replaceProductImages(saved, sanitizeImageUrls(request.imageUrls()));
                         productRepository.save(saved);
                 }
 
@@ -389,11 +400,18 @@ public class AdminDashboardService {
                 Product product = productRepository.findById(nonNullProductId)
                                 .orElseThrow(() -> new RuntimeException("Product not found"));
 
+                String normalizedSku = request.sku().trim();
+                productRepository.findBySkuIgnoreCase(normalizedSku)
+                                .filter(existing -> !existing.getId().equals(nonNullProductId))
+                                .ifPresent(existing -> {
+                                        throw new IllegalArgumentException("A product with this SKU already exists");
+                                });
+
                 product.setName(request.name());
                 product.setDescription(request.description());
                 product.setPrice(request.price());
                 product.setQuantity(request.quantity());
-                product.setSku(request.sku());
+                product.setSku(normalizedSku);
 
                 if (request.lengthMm() != null || request.widthMm() != null || request.heightMm() != null) {
                         Integer currentLength = product.getDimensions() != null ? product.getDimensions().getLengthMm()
@@ -434,10 +452,11 @@ public class AdminDashboardService {
                 }
 
                 if (request.brand() != null && !request.brand().isBlank()) {
-                        ProductBrand brand = brandRepository.findByName(request.brand())
+                        String trimmedBrand = request.brand().trim();
+                        ProductBrand brand = brandRepository.findByName(trimmedBrand)
                                         .orElseGet(() -> {
                                                 ProductBrand newBrand = new ProductBrand();
-                                                newBrand.setName(request.brand());
+                                                newBrand.setName(trimmedBrand);
                                                 newBrand.setCreatedAt(Instant.now());
                                                 return brandRepository.save(newBrand);
                                         });
@@ -445,7 +464,7 @@ public class AdminDashboardService {
                 }
 
                 if (request.imageUrls() != null) {
-                        replaceProductImages(product, request.imageUrls());
+                        replaceProductImages(product, sanitizeImageUrls(request.imageUrls()));
                 }
 
                 Product saved = productRepository.save(product);
@@ -453,6 +472,13 @@ public class AdminDashboardService {
         }
 
         private void replaceProductImages(Product product, List<String> imageUrls) {
+                List<String> previousUrls = product.getImages() != null
+                                ? product.getImages().stream()
+                                                .map(ProductImage::getImageUrl)
+                                                .filter(Objects::nonNull)
+                                                .toList()
+                                : List.of();
+
                 List<ProductImage> existingImages = product.getImages();
                 if (existingImages == null) {
                         existingImages = new ArrayList<>();
@@ -473,13 +499,31 @@ public class AdminDashboardService {
                         image.setProduct(product);
                         existingImages.add(image);
                 }
+
+                cleanupRemovedUploadFiles(previousUrls, imageUrls);
         }
 
         @Transactional
         @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
         public void deleteProduct(Long productId) {
                 Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
-                productRepository.deleteById(nonNullProductId);
+                Product product = productRepository.findById(nonNullProductId)
+                                .orElseThrow(() -> new RuntimeException("Product not found"));
+
+                List<String> imageUrls = product.getImages() == null ? List.of()
+                                : product.getImages().stream()
+                                                .map(ProductImage::getImageUrl)
+                                                .filter(Objects::nonNull)
+                                                .toList();
+
+                try {
+                        productRepository.delete(product);
+                } catch (RuntimeException e) {
+                        throw new IllegalStateException(
+                                        "Product cannot be deleted because it is still referenced by other records", e);
+                }
+
+                cleanupRemovedUploadFiles(imageUrls, List.of());
         }
 
         @Transactional
@@ -532,30 +576,26 @@ public class AdminDashboardService {
          */
         @Transactional
         public BulkUploadResult bulkUploadProductsCsv(MultipartFile file) throws IOException {
+                CSVFormat format = CSVFormat.DEFAULT.builder()
+                                .setHeader()
+                                .setSkipHeaderRecord(true)
+                                .setIgnoreHeaderCase(true)
+                                .setTrim(true)
+                                .build();
+
                 try (InputStreamReader reader = new InputStreamReader(file.getInputStream());
-                                CSVParser parser = CSVFormat.DEFAULT.parse(reader)) {
+                                CSVParser parser = new CSVParser(reader, format)) {
 
                         List<BulkUploadResult.RowResult> results = new ArrayList<>();
                         List<Product> productsToSave = new ArrayList<>();
-                        Map<String, Integer> headerMap = new HashMap<>();
+                        List<BulkProductUploadRow> validRows = new ArrayList<>();
+                        List<Integer> validRowNumbers = new ArrayList<>();
                         int rowNumber = 1;
-                        boolean isFirstRow = true;
 
                         for (CSVRecord record : parser) {
-                                // First record contains headers
-                                if (isFirstRow) {
-                                        for (int i = 0; i < record.size(); i++) {
-                                                headerMap.put(record.get(i), i);
-                                        }
-                                        isFirstRow = false;
-                                        rowNumber++;
-                                        continue;
-                                }
-                                rowNumber++;
-
                                 try {
                                         // Parse the row
-                                        BulkProductUploadRow row = parseCsvRecord(record, headerMap);
+                                        BulkProductUploadRow row = parseCsvRecord(record);
 
                                         // Validate the row
                                         List<String> errors = BulkProductValidator.validate(row, rowNumber);
@@ -568,11 +608,18 @@ public class AdminDashboardService {
                                         // Create product from validated row
                                         Product product = createProductFromRow(row);
                                         productsToSave.add(product);
+                                        validRows.add(row);
+                                        validRowNumbers.add(rowNumber);
 
                                 } catch (NumberFormatException | NullPointerException e) {
                                         results.add(BulkUploadResult.RowResult.failure(rowNumber, "N/A",
                                                         "Error parsing row: " + e.getMessage()));
+                                } catch (IllegalArgumentException e) {
+                                        results.add(BulkUploadResult.RowResult.failure(rowNumber, "N/A",
+                                                        e.getMessage()));
                                 }
+
+                                rowNumber++;
                         }
 
                         // Save all valid products
@@ -583,10 +630,17 @@ public class AdminDashboardService {
 
                         // Collect results
                         List<BulkUploadResult.RowResult> allResults = new ArrayList<>(results);
+                        for (int i = 0; i < savedProducts.size(); i++) {
+                                Product saved = savedProducts.get(i);
+                                BulkProductUploadRow row = validRows.get(i);
+                                allResults.add(BulkUploadResult.RowResult.success(validRowNumbers.get(i),
+                                                Objects.requireNonNull(saved.getId(), "Product id must not be null"),
+                                                row.getName()));
+                        }
 
                         long successCount = savedProducts.size();
                         long failureCount = results.stream().filter(r -> !r.isSuccess()).count();
-                        int totalRows = rowNumber - 1; // Subtract 1 for header row
+                        int totalRows = rowNumber - 1;
 
                         return new BulkUploadResult(
                                         totalRows,
@@ -605,7 +659,8 @@ public class AdminDashboardService {
                         throws IllegalArgumentException {
                 List<BulkUploadResult.RowResult> results = new ArrayList<>();
                 List<Product> productsToSave = new ArrayList<>();
-                List<ProductImage> imagesToSave = new ArrayList<>();
+                List<BulkProductUploadRow> validRows = new ArrayList<>();
+                List<Integer> validRowNumbers = new ArrayList<>();
 
                 if (request.getProducts() == null || request.getProducts().isEmpty()) {
                         return new BulkUploadResult(0, 0, 0, results);
@@ -626,6 +681,8 @@ public class AdminDashboardService {
                                 // Create product from validated row
                                 Product product = createProductFromRow(row);
                                 productsToSave.add(product);
+                                validRows.add(row);
+                                validRowNumbers.add(rowNumber);
 
                         } catch (Exception e) {
                                 results.add(BulkUploadResult.RowResult.failure(rowNumber, row.getName(),
@@ -638,51 +695,13 @@ public class AdminDashboardService {
                 List<Product> savedProducts = new ArrayList<>();
                 if (!productsToSave.isEmpty()) {
                         savedProducts = productRepository.saveAll(productsToSave);
-
-                        // Process images for saved products
-                        for (int i = 0; i < productsToSave.size(); i++) {
-                                BulkProductUploadRow originalRow = request.getProducts().get(i);
-                                if (originalRow.getImageUrls() != null && !originalRow.getImageUrls().isEmpty()) {
-                                        Product savedProduct = savedProducts.get(i);
-                                        for (int imgIndex = 0; imgIndex < originalRow.getImageUrls()
-                                                        .size(); imgIndex++) {
-                                                ProductImage img = new ProductImage();
-                                                img.setImageUrl(originalRow.getImageUrls().get(imgIndex));
-                                                img.setProduct(savedProduct);
-                                                img.setIsPrimary(imgIndex == 0); // First image is primary
-                                                imagesToSave.add(img);
-                                        }
-                                }
+                        for (int i = 0; i < savedProducts.size(); i++) {
+                                Product saved = savedProducts.get(i);
+                                BulkProductUploadRow originalRow = validRows.get(i);
+                                results.add(BulkUploadResult.RowResult.success(validRowNumbers.get(i),
+                                                Objects.requireNonNull(saved.getId(), "Product id must not be null"),
+                                                originalRow.getName()));
                         }
-                }
-
-                // Save all images
-                if (!imagesToSave.isEmpty()) {
-                        // Images should be persisted via the product relationship
-                }
-
-                // Collect success results for all products at correct row numbers
-                int rowNum = 1;
-                for (BulkProductUploadRow originalRow : request.getProducts()) {
-                        // Check if this row was successfully processed
-                        boolean isSuccess = savedProducts.stream()
-                                        .anyMatch(p -> p.getName().equals(originalRow.getName()) &&
-                                                        p.getSku().equals(originalRow.getSku()));
-
-                        if (isSuccess) {
-                                Product saved = savedProducts.stream()
-                                                .filter(p -> p.getName().equals(originalRow.getName()) &&
-                                                                p.getSku().equals(originalRow.getSku()))
-                                                .findFirst()
-                                                .orElse(null);
-                                if (saved != null) {
-                                        results.add(BulkUploadResult.RowResult.success(rowNum,
-                                                        Objects.requireNonNull(saved.getId(),
-                                                                        "Product id must not be null"),
-                                                        saved.getName()));
-                                }
-                        }
-                        rowNum++;
                 }
 
                 return new BulkUploadResult(
@@ -695,22 +714,21 @@ public class AdminDashboardService {
         /**
          * Parse a CSV record into a BulkProductUploadRow
          */
-        private BulkProductUploadRow parseCsvRecord(CSVRecord record, Map<String, Integer> headerMap) {
+        private BulkProductUploadRow parseCsvRecord(CSVRecord record) {
                 BulkProductUploadRow row = new BulkProductUploadRow();
 
-                // Get values by header map instead of deprecated isMapped()
-                row.setName(getValueByHeader(record, headerMap, "name"));
-                row.setDescription(getValueByHeader(record, headerMap, "description"));
-                row.setPrice(new BigDecimal(getValueByHeader(record, headerMap, "price")));
-                row.setQuantity(Integer.parseInt(getValueByHeader(record, headerMap, "quantity")));
+                row.setName(getValueByHeader(record, "name"));
+                row.setDescription(getValueByHeader(record, "description"));
+                row.setPrice(new BigDecimal(getValueByHeader(record, "price")));
+                row.setQuantity(Integer.parseInt(getValueByHeader(record, "quantity")));
 
-                row.setSku(getValueByHeader(record, headerMap, "sku"));
+                row.setSku(getValueByHeader(record, "sku"));
 
                 // Optional: parse dimensions and weight
-                String lengthMm = getValueByHeader(record, headerMap, "lengthMm");
-                String widthMm = getValueByHeader(record, headerMap, "widthMm");
-                String heightMm = getValueByHeader(record, headerMap, "heightMm");
-                String weightGrams = getValueByHeader(record, headerMap, "weightGrams");
+                String lengthMm = getValueByHeader(record, "lengthMm");
+                String widthMm = getValueByHeader(record, "widthMm");
+                String heightMm = getValueByHeader(record, "heightMm");
+                String weightGrams = getValueByHeader(record, "weightGrams");
                 if (lengthMm == null || widthMm == null || heightMm == null || weightGrams == null
                                 || lengthMm.isEmpty() || widthMm.isEmpty() || heightMm.isEmpty()
                                 || weightGrams.isEmpty()) {
@@ -721,19 +739,26 @@ public class AdminDashboardService {
                 row.setHeightMm(Integer.parseInt(heightMm));
                 row.setWeightGrams(Integer.parseInt(weightGrams));
 
-                String categoryId = getValueByHeader(record, headerMap, "category_id");
+                String categoryId = getValueByHeader(record, "category_id");
                 if (categoryId != null && !categoryId.isEmpty()) {
                         row.setCategoryId(Long.parseLong(categoryId));
                 }
 
-                String brand = getValueByHeader(record, headerMap, "brand");
+                String brand = getValueByHeader(record, "brand");
                 if (brand != null && !brand.isEmpty()) {
                         row.setBrand(brand);
                 }
 
-                String imageUrls = getValueByHeader(record, headerMap, "image_urls");
+                String imageUrls = getValueByHeader(record, "image_urls");
+                if (imageUrls == null || imageUrls.isBlank()) {
+                        imageUrls = getValueByHeader(record, "image_filenames");
+                }
                 if (imageUrls != null && !imageUrls.isEmpty()) {
-                        List<String> urls = Arrays.asList(imageUrls.split(";"));
+                        String delimiter = imageUrls.contains(";") ? ";" : ",";
+                        List<String> urls = Arrays.stream(imageUrls.split(delimiter))
+                                        .map(String::trim)
+                                        .filter(v -> !v.isBlank())
+                                        .toList();
                         row.setImageUrls(urls);
                 }
 
@@ -743,12 +768,12 @@ public class AdminDashboardService {
         /**
          * Helper method to safely get value from CSV record by header name
          */
-        private String getValueByHeader(CSVRecord record, Map<String, Integer> headerMap, String headerName) {
-                Integer index = headerMap.get(headerName);
-                if (index != null && index < record.size()) {
-                        return record.get(index);
+        private String getValueByHeader(CSVRecord record, String headerName) {
+                try {
+                        return record.get(headerName);
+                } catch (IllegalArgumentException e) {
+                        return null;
                 }
-                return null;
         }
 
         /**
@@ -761,7 +786,14 @@ public class AdminDashboardService {
                 product.setDescription(row.getDescription());
                 product.setPrice(row.getPrice());
                 product.setQuantity(row.getQuantity());
-                product.setSku(row.getSku());
+                if (row.getSku() == null || row.getSku().isBlank()) {
+                        throw new IllegalArgumentException("SKU is required");
+                }
+                String normalizedSku = row.getSku().trim();
+                if (productRepository.findBySkuIgnoreCase(normalizedSku).isPresent()) {
+                        throw new IllegalArgumentException("A product with SKU '" + normalizedSku + "' already exists");
+                }
+                product.setSku(normalizedSku);
                 product.setCreatedAt(Instant.now());
 
                 // Require and validate dimensions and weight for bulk upload
@@ -785,10 +817,11 @@ public class AdminDashboardService {
 
                 // Create or find brand if provided
                 if (row.getBrand() != null && !row.getBrand().isBlank()) {
-                        ProductBrand brand = brandRepository.findByName(row.getBrand())
+                        String trimmedBrand = row.getBrand().trim();
+                        ProductBrand brand = brandRepository.findByName(trimmedBrand)
                                         .orElseGet(() -> {
                                                 ProductBrand newBrand = new ProductBrand();
-                                                newBrand.setName(row.getBrand());
+                                                newBrand.setName(trimmedBrand);
                                                 newBrand.setCreatedAt(Instant.now());
                                                 return brandRepository.save(newBrand);
                                         });
@@ -797,10 +830,11 @@ public class AdminDashboardService {
 
                 // Add images if provided
                 if (row.getImageUrls() != null && !row.getImageUrls().isEmpty()) {
+                        List<String> safeImageUrls = sanitizeImageUrls(row.getImageUrls());
                         List<ProductImage> images = new ArrayList<>();
-                        for (int i = 0; i < row.getImageUrls().size(); i++) {
+                        for (int i = 0; i < safeImageUrls.size(); i++) {
                                 ProductImage img = new ProductImage();
-                                img.setImageUrl(row.getImageUrls().get(i));
+                                img.setImageUrl(safeImageUrls.get(i));
                                 img.setProduct(product);
                                 img.setIsPrimary(i == 0); // First image is primary
                                 images.add(img);
@@ -1196,5 +1230,67 @@ public class AdminDashboardService {
                                 review.getStatus().name(),
                                 review.isVerifiedPurchase(),
                                 review.getCreatedAt());
+        }
+
+        private List<String> sanitizeImageUrls(List<String> imageUrls) {
+                if (imageUrls == null || imageUrls.isEmpty()) {
+                        return List.of();
+                }
+
+                List<String> safeUrls = new ArrayList<>();
+                for (String rawUrl : imageUrls) {
+                        if (rawUrl == null) {
+                                continue;
+                        }
+
+                        String trimmed = rawUrl.trim();
+                        if (trimmed.isEmpty()) {
+                                continue;
+                        }
+
+                        if (!isAllowedImageUrl(trimmed)) {
+                                throw new IllegalArgumentException("Unsupported image URL: " + trimmed);
+                        }
+
+                        safeUrls.add(trimmed);
+                }
+
+                return safeUrls;
+        }
+
+        private boolean isAllowedImageUrl(String url) {
+                if (url.startsWith("/api/files/")) {
+                        return true;
+                }
+
+                try {
+                        URI uri = URI.create(url);
+                        String scheme = uri.getScheme();
+                        return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+                } catch (IllegalArgumentException ignored) {
+                        return false;
+                }
+        }
+
+        private void cleanupRemovedUploadFiles(List<String> before, List<String> after) {
+                if (before == null || before.isEmpty()) {
+                        return;
+                }
+
+                Set<String> keep = after == null ? Set.of() : new HashSet<>(after);
+                for (String candidate : before) {
+                        if (candidate == null || candidate.isBlank() || keep.contains(candidate)) {
+                                continue;
+                        }
+
+                        if (!candidate.contains("/api/files/")) {
+                                continue;
+                        }
+
+                        try {
+                                fileUploadService.deleteFile(candidate);
+                        } catch (Exception ignored) {
+                        }
+                }
         }
 }

@@ -22,7 +22,7 @@ done
 # Run e2e test using test webhook
 echo "Running e2e tests (using test webhook)..."
 export USE_TEST_WEBHOOK=1
-node load-tests/stripe-e2e.js
+node load-tests/utility/stripe-e2e.js
 
 # Tear down
 echo "Tearing down stack (keep volumes)..."

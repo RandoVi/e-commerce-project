@@ -219,15 +219,30 @@ If you are not using nginx (the repo includes an nginx reverse-proxy for HTTPS a
 
 - Unit/API/Security tests: `backend/src/test/java/kood/{eshop,security,admin}/`
 - Frontend tests: `frontend/__tests__/`
-- Load test configs: `load-tests/*.js`
+- Load test configs: `load-tests/**/*.js`
 - Super-admin credentials: See [docs/SUPERADMIN.md](docs/SUPERADMIN.md)
+
+## ♿ Accessibility & Semantic HTML
+
+- Semantic landmarks are used across the app, including `main`, `header`, `nav`, `section`, `article`, and `aside`.
+- Forms use explicit labels, logical heading structure, and visible focus states.
+- The layout uses responsive containers and flexible wrapping so content remains readable at 200% zoom.
+- Images include descriptive alt text, and interactive controls avoid icon-only meaning where possible.
+- This is reflected in the frontend implementation and styles, not just in documentation.
+
+## 🔐 Data Protection Notes
+
+- Passwords are hashed with BCrypt rather than encrypted, which is the correct approach for credentials.
+- Sensitive profile, address, token, and order metadata fields are encrypted at rest via the JPA string converter.
+- Legacy plaintext rows are still readable through a backward-compatible decrypt fallback, allowing gradual re-saving through the encrypted path.
+- Payment identifiers that are used for lookups remain handled carefully to avoid breaking existing workflows.
 
 ---
 
 ## 📊 Performance & Load Testing
 
 - **Goal (P2)**: keep response time within **5s** and track **transaction throughput** under load.
-- **Suite (consolidated)**: `smoke-test.js`, `guest-checkout-e2e.js`, `rate-limiting-validation.js`, `threshold-breakpoint-test.js` (optional extreme: `ultimate-load-test.js`).
+- **Suite (consolidated)**: `smoke-test.js`, `guest-checkout-e2e.js`, `authenticated-checkout-e2e.js`, `rate-limiting-validation.js`, `threshold-breakpoint-test.js` (optional extreme: `ultimate-load-test.js`).
 - **Evidence folder**: `load-tests/results/`.
 - **How scenarios work**: see `load-tests/README.md` for scenario flow, metrics, and interpretation guidance.
 

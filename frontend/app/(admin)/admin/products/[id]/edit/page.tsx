@@ -99,6 +99,7 @@ export default function EditProductPage() {
 
     const handleNewImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
+        newImagePreviews.forEach((url) => URL.revokeObjectURL(url));
         setNewImages(files);
 
         // Create preview URLs
@@ -107,11 +108,18 @@ export default function EditProductPage() {
     };
 
     const removeNewImage = (index: number) => {
+        URL.revokeObjectURL(newImagePreviews[index]);
         const newImagesList = newImages.filter((_, i) => i !== index);
         const newPreviewList = newImagePreviews.filter((_, i) => i !== index);
         setNewImages(newImagesList);
         setNewImagePreviews(newPreviewList);
     };
+
+    useEffect(() => {
+        return () => {
+            newImagePreviews.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [newImagePreviews]);
 
     const removeExistingImage = (imageUrl: string) => {
         setExistingImages(existingImages.filter(img => img !== imageUrl));
@@ -129,6 +137,28 @@ export default function EditProductPage() {
         setError(null);
 
         try {
+            const price = Number(formData.price);
+            const quantity = Number(formData.quantity);
+            const parsedLength = formData.lengthMm ? Number(formData.lengthMm) : null;
+            const parsedWidth = formData.widthMm ? Number(formData.widthMm) : null;
+            const parsedHeight = formData.heightMm ? Number(formData.heightMm) : null;
+            const parsedWeight = formData.weightGrams ? Number(formData.weightGrams) : null;
+
+            if (!Number.isFinite(price) || price <= 0 || !Number.isInteger(quantity) || quantity < 0) {
+                setError('Please provide valid price and quantity values.');
+                setSubmitting(false);
+                return;
+            }
+
+            if ((parsedLength !== null && (!Number.isInteger(parsedLength) || parsedLength <= 0)) ||
+                (parsedWidth !== null && (!Number.isInteger(parsedWidth) || parsedWidth <= 0)) ||
+                (parsedHeight !== null && (!Number.isInteger(parsedHeight) || parsedHeight <= 0)) ||
+                (parsedWeight !== null && (!Number.isInteger(parsedWeight) || parsedWeight <= 0))) {
+                setError('Dimensions and weight must be positive integers.');
+                setSubmitting(false);
+                return;
+            }
+
             if (newImages.length > 0 || removedImages.length > 0) {
                 // Use FormData for multipart request if new images are provided
                 const formDataToSend = new FormData();
@@ -174,17 +204,17 @@ export default function EditProductPage() {
                     body: JSON.stringify({
                         name: formData.name,
                         description: formData.description,
-                        price: parseFloat(formData.price),
-                        quantity: parseInt(formData.quantity),
+                        price,
+                        quantity,
                         sku: formData.sku,
                         brand: formData.brand,
                         categoryId: formData.categoryId ? parseInt(formData.categoryId) : null,
                         imageUrls: existingImages,
                         active: formData.active,
-                        lengthMm: formData.lengthMm ? parseInt(formData.lengthMm) : null,
-                        widthMm: formData.widthMm ? parseInt(formData.widthMm) : null,
-                        heightMm: formData.heightMm ? parseInt(formData.heightMm) : null,
-                        weightGrams: formData.weightGrams ? parseInt(formData.weightGrams) : null
+                        lengthMm: parsedLength,
+                        widthMm: parsedWidth,
+                        heightMm: parsedHeight,
+                        weightGrams: parsedWeight
                     })
                 });
 

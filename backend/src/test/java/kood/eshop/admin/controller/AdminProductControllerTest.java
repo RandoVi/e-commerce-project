@@ -511,8 +511,11 @@ class AdminProductControllerTest {
                 doThrow(new RuntimeException("Product not found"))
                                 .when(adminService).deleteProduct(999L);
 
-                // Act & Assert
-                assertThrows(RuntimeException.class, () -> controller.deleteProduct(999L));
+                // Act
+                ResponseEntity<?> response = controller.deleteProduct(999L);
+
+                // Assert
+                assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
                 verify(adminService).deleteProduct(999L);
         }
 
@@ -524,6 +527,8 @@ class AdminProductControllerTest {
         void bulkUploadCsv_Success() throws Exception {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
+                when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 List<BulkUploadResult.RowResult> rowResults = List.of(
                                 BulkUploadResult.RowResult.success(1, 1L, "Product 1"),
                                 BulkUploadResult.RowResult.success(2, 2L, "Product 2"),
@@ -552,6 +557,8 @@ class AdminProductControllerTest {
         void bulkUploadCsv_WithErrors() throws Exception {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
+                when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 List<BulkUploadResult.RowResult> rowResults = List.of(
                                 BulkUploadResult.RowResult.success(1, 1L, "Product 1"),
                                 BulkUploadResult.RowResult.success(2, 2L, "Product 2"),
@@ -580,6 +587,8 @@ class AdminProductControllerTest {
         void bulkUploadCsv_Exception() throws Exception {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
+                when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 when(adminService.bulkUploadProductsCsv(csvFile))
                                 .thenThrow(new RuntimeException("File read error"));
 
@@ -885,6 +894,7 @@ class AdminProductControllerTest {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
                 when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 MultipartFile imageFile1 = mock(MultipartFile.class);
                 MultipartFile imageFile2 = mock(MultipartFile.class);
                 List<MultipartFile> imageFiles = List.of(imageFile1, imageFile2);
@@ -915,6 +925,7 @@ class AdminProductControllerTest {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
                 when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
 
                 // CSV references images that aren't in the file list
                 List<BulkUploadResult.RowResult> rowResults = List.of(
@@ -943,19 +954,12 @@ class AdminProductControllerTest {
                 when(csvFile.isEmpty()).thenReturn(false);
                 when(csvFile.getOriginalFilename()).thenReturn("invalid.txt");
 
-                List<BulkUploadResult.RowResult> rowResults = List.of();
-                BulkUploadResult result = new BulkUploadResult(0, 0, 0, rowResults);
-
-                when(bulkUploadWithFilesService.bulkUploadCsvWithFiles(eq(csvFile), anyList()))
-                                .thenReturn(result);
-
                 // Act
                 ResponseEntity<?> response = controller.bulkUploadCsvWithFiles(csvFile, Collections.emptyList());
 
                 // Assert
-                assertEquals(HttpStatus.OK, response.getStatusCode());
-                assertNotNull(response.getBody());
-                verify(bulkUploadWithFilesService).bulkUploadCsvWithFiles(eq(csvFile), anyList());
+                assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+                verify(bulkUploadWithFilesService, never()).bulkUploadCsvWithFiles(any(), anyList());
         }
 
         @Test
@@ -965,6 +969,7 @@ class AdminProductControllerTest {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
                 when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 List<MultipartFile> imageFiles = List.of(mock(MultipartFile.class));
 
                 List<BulkUploadResult.RowResult> rowResults = List.of(
@@ -994,6 +999,7 @@ class AdminProductControllerTest {
                 // Arrange
                 MultipartFile csvFile = mock(MultipartFile.class);
                 when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
                 List<MultipartFile> imageFiles = Collections.emptyList();
 
                 when(bulkUploadWithFilesService.bulkUploadCsvWithFiles(eq(csvFile), anyList()))

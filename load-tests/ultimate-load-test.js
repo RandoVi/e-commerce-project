@@ -93,18 +93,51 @@ export default function () {
     });
 
     group('Transaction Simulation', () => {
+        const productId = Math.floor(Math.random() * 10) + 1;
+
         // Cart operations
         let res = http.post(`${BASE_URL}/api/cart/items`, JSON.stringify({
-            productId: Math.floor(Math.random() * 10) + 1,
+            productId,
             quantity: 1
         }), { headers: headers });
         checkAndAbort(res, 'POST', '/api/cart/items');
         check(res, { 'cart add non-500': (r) => r.status < 500 });
 
+        res = http.get(`${BASE_URL}/api/cart`, { headers: headers });
+        checkAndAbort(res, 'GET', '/api/cart');
+        check(res, { 'cart get non-500': (r) => r.status < 500 });
+
+        let cartId = null;
+        if (res.status === 200) {
+            try {
+                const cart = JSON.parse(res.body);
+                cartId = cart.id || null;
+            } catch (e) {
+                cartId = null;
+            }
+        }
+
+        if (!cartId) {
+            sleep(0.2);
+            return;
+        }
+
         // Checkout initiation
         res = http.post(`${BASE_URL}/api/orders/checkout`, JSON.stringify({
-            items: [{ productId: 1, quantity: 1 }],
-            shippingAddressId: 1
+            guestEmail: `${uniqueId}@example.com`,
+            cartId,
+            shippingAddress: {
+                firstName: 'Load',
+                lastName: 'Tester',
+                addressLine1: '100 Load Street',
+                addressLine2: 'Suite 1',
+                city: 'Stress City',
+                state: 'ST',
+                postalCode: '12345',
+                country: 'US',
+                phone: '555-0100'
+            },
+            sameAsShipping: true
         }), { headers: headers });
         checkAndAbort(res, 'POST', '/api/orders/checkout');
         check(res, { 'checkout non-500': (r) => r.status < 500 });

@@ -4,12 +4,31 @@ This directory contains the consolidated load-testing suite for the I Love Shopp
 
 ## Consolidation Summary
 
-- Canonical guest checkout scenario: `guest-checkout-e2e.js`
-- Backward-compatible alias: `guest-checkout-scenario.js` (re-exports `guest-checkout-e2e.js`)
-- Standard suite runner: `run-tests.sh`
-- Extreme stress runner: `run-ultimate.sh`
+Canonical load-test scenarios:
 
-This removes duplicate maintenance while keeping older script references working.
+- `smoke-test.js`
+- `guest-checkout-e2e.js`
+- `authenticated-checkout-e2e.js`
+- `rate-limiting-validation.js`
+- `threshold-breakpoint-test.js`
+- `ultimate-load-test.js` for optional extreme stress validation
+
+Legacy compatibility alias:
+
+- `guest-checkout-scenario.js` re-exports `guest-checkout-e2e.js`
+
+Runner scripts:
+
+- `run-tests.sh` for the standard suite
+- `run-ultimate.sh` for the extreme stress run
+
+Non-benchmark utility scripts kept out of the consolidated runner:
+
+- `utility/stripe-e2e.js`
+- `utility/refund-e2e.js`
+- `utility/concurrency-oversell.js`
+
+This keeps the benchmark suite focused while preserving older script references and one-off diagnostic helpers.
 
 ## Scenario Catalog
 
@@ -91,7 +110,34 @@ This removes duplicate maintenance while keeping older script references working
 
 ---
 
-### 4) `threshold-breakpoint-test.js` — 5-second breakpoint detection
+### 4) `authenticated-checkout-e2e.js` — Logged-in critical journey
+
+**Purpose**
+
+- Simulates authenticated users completing the core commerce flow end to end.
+
+**Behavior (per virtual user iteration)**
+
+1. Login (`/api/auth/login`)
+2. Browse products (`/api/products`)
+3. Add item to cart (`/api/cart/items`)
+4. Checkout (`/api/orders/checkout`)
+5. Confirm payment (`/api/orders/confirm-payment`)
+6. Verify account order access (`/api/orders/my-orders`)
+7. Logout (`/api/auth/logout`)
+
+**Required env vars**
+
+- `AUTH_EMAIL`
+- `AUTH_PASSWORD`
+
+**Use when**
+
+- You want to validate authenticated customer throughput and checkout reliability.
+
+---
+
+### 5) `threshold-breakpoint-test.js` — 5-second breakpoint detection
 
 **Purpose**
 
@@ -115,7 +161,7 @@ This removes duplicate maintenance while keeping older script references working
 
 ---
 
-### 5) `ultimate-load-test.js` — Extreme stress envelope
+### 6) `ultimate-load-test.js` — Extreme stress envelope
 
 **Purpose**
 
@@ -139,6 +185,49 @@ This removes duplicate maintenance while keeping older script references working
 
 ---
 
+### 7) Utility / diagnostic scripts
+
+These scripts are useful for focused functional verification, but they are not part of the benchmark suite. They live in load-tests/utility/:
+
+- `utility/stripe-e2e.js` — Stripe webhook and payment-status verification
+- `utility/refund-e2e.js` — refund and cancel-flow verification
+- `utility/concurrency-oversell.js` — custom Node-based concurrency probe
+
+Use them when investigating payment, refund, or inventory issues; do not include them in the standard performance baseline.
+
+---
+
+## Recommended Test Plan
+
+Use the following order when measuring performance objectives:
+
+1. `smoke-test.js` — confirm the environment is healthy.
+2. `guest-checkout-e2e.js` — measure the primary guest commerce flow.
+3. `authenticated-checkout-e2e.js` — measure the logged-in commerce flow.
+4. `rate-limiting-validation.js` — verify protections and expected 429 behavior separately from capacity runs.
+5. `threshold-breakpoint-test.js` — ramp until the first request exceeds 5 seconds.
+6. `ultimate-load-test.js` — run only when you need the maximum concurrency envelope and bottleneck discovery.
+
+## Objectives Mapped to Scenarios
+
+- **90% of requests within 2 seconds**: smoke, guest checkout, authenticated checkout
+- **At least 50 concurrent users**: guest checkout and authenticated checkout at the 50-VU stage
+- **At least 10 transactions per second**: guest checkout and authenticated checkout at peak stages
+- **98% success during high traffic**: guest checkout, authenticated checkout, and rate-limit-free breakpoint runs
+- **Error rate below 5%**: all benchmark scenarios, especially guest checkout and authenticated checkout
+
+## Evidence to Capture
+
+By the end of the benchmark run, record:
+
+- the maximum concurrent users before response time exceeds 5 seconds
+- expected throughput in transactions per second
+- normal operating conditions and expected peak load
+- the load level that drives CPU or memory above 90%
+- the main bottlenecks seen in logs, metrics, and slowest endpoints
+
+---
+
 ## Running Tests
 
 From repository root:
@@ -146,6 +235,13 @@ From repository root:
 ```bash
 cd load-tests
 bash run-tests.sh
+```
+
+For authenticated checkout coverage, export credentials before running:
+
+```bash
+cd load-tests
+AUTH_EMAIL=your-user@example.com AUTH_PASSWORD='your-password' bash run-tests.sh
 ```
 
 Run standard suite + ultimate scenario:
