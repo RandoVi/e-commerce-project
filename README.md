@@ -29,8 +29,8 @@ Full-stack e-commerce platform with Spring Boot backend, Next.js frontend, guest
 ### 1 — Clone the repo
 
 ```bash
-git clone <repo-url> i-love-shopping2
-cd i-love-shopping2
+git clone <repo-url> i-love-shopping3
+cd i-love-shopping3
 ```
 
 ### 2 — Prepare environment & TLS (one-time)
