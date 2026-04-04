@@ -3,7 +3,7 @@
 When the application initializes a `SUPER_ADMIN` account on first startup, a temporary password is generated and written to a local file.
 
 - Default path (non-Docker): `superadmin_temp.txt` in the backend application's working directory.
-- Docker Compose path (default in this repo): `/app/uploads/superadmin_temp.txt` inside the backend container, bound to `backend/uploads/superadmin_temp.txt` on the host.
+- Docker Compose path (default in this repo): `/app/backend/superadmin_temp.txt` inside the backend container, bound to `backend/superadmin_temp.txt` on the host.
 - You can override the file path with `APP_ADMIN_TEMP_FILE_PATH`.
 
 - The file is written with restrictive POSIX permissions (`rw-------`) where the filesystem supports them.
