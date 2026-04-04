@@ -7,6 +7,7 @@ function mapUserProfileDTOToUser(dto: any): User {
   return {
     id: dto.id || 0,
     email: dto.email,
+    authType: dto.authType,
     name: dto.firstName && dto.lastName ? `${dto.firstName} ${dto.lastName}` : dto.firstName || dto.lastName || "",
     shippingAddress: {
       firstName: dto.firstName || "",

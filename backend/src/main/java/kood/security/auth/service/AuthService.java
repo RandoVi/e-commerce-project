@@ -459,6 +459,7 @@ public class AuthService {
 
         return new UserProfileDTO(
                 user.getEmail(),
+                user.getAuthType() != null ? user.getAuthType().name() : null,
                 shipping != null ? shipping.firstName() : null,
                 shipping != null ? shipping.lastName() : null,
                 street,
@@ -484,6 +485,13 @@ public class AuthService {
 
     public UserProfileDTO updateUserProfile(UserInfo user, UserProfileDTO updates) {
         if (updates.email() != null && !updates.email().isEmpty()) {
+            if (user.isAdmin() && !updates.email().equalsIgnoreCase(user.getEmail())) {
+                throw new IllegalArgumentException("Admin users cannot change their own email address");
+            }
+            if (user.getAuthType() == AuthType.OAUTH
+                    && !updates.email().equalsIgnoreCase(user.getEmail())) {
+                throw new IllegalArgumentException("OAuth users cannot change their email address");
+            }
             user.setEmail(updates.email());
         }
 

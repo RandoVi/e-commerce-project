@@ -62,6 +62,14 @@ public class BulkProductValidator {
             errors.add("Row " + rowNumber + ": Brand name must not exceed 100 characters");
         }
 
+        // Validate dimensions and weight
+        if (row.getLengthMm() <= 0 || row.getWidthMm() <= 0 || row.getHeightMm() <= 0) {
+            errors.add("Row " + rowNumber + ": Length, width, and height must be positive integers");
+        }
+        if (row.getWeightGrams() <= 0) {
+            errors.add("Row " + rowNumber + ": Weight must be a positive integer");
+        }
+
         return errors;
     }
 

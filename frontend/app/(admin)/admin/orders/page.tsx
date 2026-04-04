@@ -47,6 +47,7 @@ const STATUS_ORDER: Record<string, number> = {
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -171,7 +172,15 @@ export default function AdminOrdersPage() {
   const allStatuses = Array.from(new Set(orders.map(o => o.status)));
 
   const displayed = orders
-    .filter(o => statusFilter === 'ALL' || o.status === statusFilter)
+    .filter(o => {
+      const query = searchTerm.trim().toLowerCase();
+      const matchesSearch = !query
+        || o.orderNumber.toLowerCase().includes(query)
+        || o.customerName.toLowerCase().includes(query)
+        || o.customerEmail.toLowerCase().includes(query);
+      const matchesStatus = statusFilter === 'ALL' || o.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
     .sort((a, b) => {
       let cmp = 0;
       if (sortField === 'date') cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
@@ -215,8 +224,20 @@ export default function AdminOrdersPage() {
       {orders.length > 0 && (
         <div className={styles.controls}>
           <div className={styles.filterGroup}>
-            <label className={styles.filterLabel}>Status:</label>
+            <label htmlFor="order-search" className={styles.filterLabel}>Search:</label>
+            <input
+              id="order-search"
+              type="text"
+              className={styles.filterInput}
+              placeholder="Order #, customer, email"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <div className={styles.filterGroup}>
+            <label htmlFor="order-status-filter" className={styles.filterLabel}>Status:</label>
             <select
+              id="order-status-filter"
               className={styles.filterSelect}
               value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
@@ -251,21 +272,39 @@ export default function AdminOrdersPage() {
                 <th>Customer</th>
                 <th
                   className={styles.sortableHeader}
-                  onClick={() => handleSort('total')}
                 >
-                  Total {sortIcon('total')}
+                  <button
+                    type="button"
+                    className={styles.sortButton}
+                    onClick={() => handleSort('total')}
+                    aria-label={`Sort by total amount ${sortField === 'total' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                  >
+                    Total {sortIcon('total')}
+                  </button>
                 </th>
                 <th
                   className={styles.sortableHeader}
-                  onClick={() => handleSort('date')}
                 >
-                  Date {sortIcon('date')}
+                  <button
+                    type="button"
+                    className={styles.sortButton}
+                    onClick={() => handleSort('date')}
+                    aria-label={`Sort by date ${sortField === 'date' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                  >
+                    Date {sortIcon('date')}
+                  </button>
                 </th>
                 <th
                   className={styles.sortableHeader}
-                  onClick={() => handleSort('status')}
                 >
-                  Status {sortIcon('status')}
+                  <button
+                    type="button"
+                    className={styles.sortButton}
+                    onClick={() => handleSort('status')}
+                    aria-label={`Sort by status ${sortField === 'status' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                  >
+                    Status {sortIcon('status')}
+                  </button>
                 </th>
                 <th>Change Status</th>
                 <th>Details</th>
@@ -327,17 +366,17 @@ export default function AdminOrdersPage() {
       {/* Detail Modal */}
       {detailOrder && (
         <div className={styles.modalOverlay} onClick={() => setDetailOrder(null)}>
-          <div className={styles.modal} onClick={e => e.stopPropagation()}>
+          <div className={styles.modal} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
             <div className={styles.modalHeader}>
               <div>
-                <h2 className={styles.modalTitle}>Order {detailOrder.orderNumber}</h2>
+                <h2 id="order-detail-title" className={styles.modalTitle}>Order {detailOrder.orderNumber}</h2>
                 <p className={styles.modalSubtitle}>Customer: {detailOrder.customerName} ({detailOrder.customerEmail})</p>
               </div>
               <div className={styles.modalHeaderRight}>
                 <span className={`${styles.statusBadge} ${styles[detailOrder.status.toLowerCase()]}`}>
                   {detailOrder.status}
                 </span>
-                <button className={styles.modalClose} onClick={() => setDetailOrder(null)}>✕</button>
+                <button className={styles.modalClose} onClick={() => setDetailOrder(null)} aria-label="Close order details">✕</button>
               </div>
             </div>
 
@@ -444,19 +483,19 @@ export default function AdminOrdersPage() {
       {/* Create Order Modal */}
       {isCreateModalOpen && (
         <div className={styles.modalOverlay} onClick={() => setIsCreateModalOpen(false)}>
-          <div className={`${styles.modal} ${styles.createModal}`} onClick={e => e.stopPropagation()}>
+          <div className={`${styles.modal} ${styles.createModal}`} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="create-order-title">
             <div className={styles.modalHeader}>
-              <h2 className={styles.modalTitle}>Create Custom Order</h2>
-              <button className={styles.modalClose} onClick={() => setIsCreateModalOpen(false)}>✕</button>
+              <h2 id="create-order-title" className={styles.modalTitle}>Create Custom Order</h2>
+              <button className={styles.modalClose} onClick={() => setIsCreateModalOpen(false)} aria-label="Close create order form">✕</button>
             </div>
             <div className={styles.modalBody}>
               <div className={styles.formGroup}>
-                <label>Customer Email *</label>
-                <input type="email" value={createCustomerEmail} onChange={e => setCreateCustomerEmail(e.target.value)} className={styles.inputField} />
+                <label htmlFor="create-customer-email">Customer Email *</label>
+                <input id="create-customer-email" type="email" value={createCustomerEmail} onChange={e => setCreateCustomerEmail(e.target.value)} className={styles.inputField} />
               </div>
               <div className={styles.formGroup}>
-                <label>Initial Status</label>
-                <select value={createStatus} onChange={e => setCreateStatus(e.target.value)} className={styles.inputField}>
+                <label htmlFor="create-order-status">Initial Status</label>
+                <select id="create-order-status" value={createStatus} onChange={e => setCreateStatus(e.target.value)} className={styles.inputField}>
                   <option value="PROCESSING">Processing</option>
                   <option value="PAID">Paid</option>
                   <option value="SHIPPED">Shipped</option>

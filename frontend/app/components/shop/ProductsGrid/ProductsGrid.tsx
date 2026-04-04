@@ -4,7 +4,15 @@ import Link from "next/link";
 import ProductListItem from "../ProductListItem/ProductListItem";
 import styles from "./ProductsGrid.module.css";
 
-export default function ProductsGrid({ products, viewMode = 'grid' }: { products: FetchProductDTO[], viewMode?: 'grid' | 'list' }) {
+export default function ProductsGrid({
+  products,
+  viewMode = 'grid',
+  singleItemCentered = false,
+}: {
+  products: FetchProductDTO[];
+  viewMode?: 'grid' | 'list';
+  singleItemCentered?: boolean;
+}) {
   if (!products.length) {
     return (
       <div className={styles.emptyState}>
@@ -40,7 +48,7 @@ export default function ProductsGrid({ products, viewMode = 'grid' }: { products
   }
 
   return (
-    <div className={styles["products-grid"]}>
+    <div className={`${styles["products-grid"]} ${singleItemCentered ? styles.singleItemCentered : ''}`}>
       {products.map(product => (
         <ProductCard key={product.id} product={product} />
       ))}

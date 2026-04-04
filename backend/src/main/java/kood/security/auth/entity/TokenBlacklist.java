@@ -4,7 +4,10 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Convert;
 import java.time.Instant;
+
+import kood.config.EncryptedStringConverter;
 
 @Entity
 public class TokenBlacklist {
@@ -14,6 +17,8 @@ public class TokenBlacklist {
     private Long id;
 
     private String tokenJti; // JWT ID claim for unique token identification
+
+    @Convert(converter = EncryptedStringConverter.class)
     private String email;
     private Instant blacklistedAt;
     private Instant expiresAt; // When this blacklist entry itself expires

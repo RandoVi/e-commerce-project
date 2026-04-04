@@ -84,6 +84,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: dot-com-retail-backend
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dot-com-retail
       SPRING_DATASOURCE_USERNAME: postgres
@@ -117,8 +118,10 @@ services:
       APP_UPLOAD_BASE_URL: ${APP_UPLOAD_BASE_URL:-http://localhost:8080/api/files}
       APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-true}
       APP_RATE_LIMITING_ENABLED: ${APP_RATE_LIMITING_ENABLED:-true}
+      MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED: ${MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED:-false}
       APP_ADMIN_CREATE_DEFAULT: "true"
       APP_ADMIN_INITIAL_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      APP_ADMIN_TEMP_FILE_PATH: ${APP_ADMIN_TEMP_FILE_PATH:-/app/backend/superadmin_temp.txt}
       RATE_LIMITS_ENABLED: ${RATE_LIMITS_ENABLED:-true}
     ports:
       - "8080:8080"
@@ -146,7 +149,8 @@ services:
       retries: 5
       start_period: 60s
     volumes:
-      - ./backend/src/main/resources/uploads:/app/uploads
+      - ./backend:/app/backend
+      - ./backend/uploads:/app/uploads
     networks:
       - app-network
 
@@ -202,7 +206,6 @@ volumes:
   postgres_data:
   rabbitmq_data:
   redis_data:
-  uploads_data:
 
 networks:
   app-network:

@@ -179,6 +179,12 @@
 			<artifactId>spring-boot-starter-data-redis</artifactId>
 		</dependency>
 
+		<!-- Optional Elasticsearch engine for query-driven product search -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+		</dependency>
+
 		<!-- Spring Session with Redis -->
 		<dependency>
 			<groupId>org.springframework.session</groupId>

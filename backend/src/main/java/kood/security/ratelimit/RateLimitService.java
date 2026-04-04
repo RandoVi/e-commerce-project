@@ -36,6 +36,7 @@ public class RateLimitService {
     private static final int GENERAL_REQUESTS_PER_MINUTE = 100;
     private static final int LOGIN_ATTEMPTS_PER_MINUTE = 5;
     private static final int PASSWORD_RESET_PER_HOUR = 5;
+    private static final int CONTACT_FORM_PER_HOUR = 3;
     private static final int CHECKOUT_PER_MINUTE = 10;
     private static final int API_REQUESTS_PER_SECOND = 20;
 
@@ -71,6 +72,12 @@ public class RateLimitService {
         return resolveBucket("password-reset:" + key, RateLimitType.PASSWORD_RESET).tryConsume(1);
     }
 
+    public boolean isContactFormAllowed(String key) {
+        if (!enabled)
+            return true;
+        return resolveBucket("contact:" + key, RateLimitType.CONTACT_FORM).tryConsume(1);
+    }
+
     public boolean isCheckoutAllowed(String key) {
         if (!enabled)
             return true;
@@ -103,6 +110,7 @@ public class RateLimitService {
         String fullKey = switch (type) {
             case LOGIN -> "login:" + key;
             case PASSWORD_RESET -> "password-reset:" + key;
+            case CONTACT_FORM -> "contact:" + key;
             case CHECKOUT -> "checkout:" + key;
             case API -> "api:" + key;
             default -> key;
@@ -125,6 +133,9 @@ public class RateLimitService {
             case PASSWORD_RESET -> Bandwidth.classic(
                     PASSWORD_RESET_PER_HOUR,
                     Refill.greedy(PASSWORD_RESET_PER_HOUR, Duration.ofHours(1)));
+            case CONTACT_FORM -> Bandwidth.classic(
+                    CONTACT_FORM_PER_HOUR,
+                    Refill.greedy(CONTACT_FORM_PER_HOUR, Duration.ofHours(1)));
             case CHECKOUT -> Bandwidth.classic(
                     CHECKOUT_PER_MINUTE,
                     Refill.greedy(CHECKOUT_PER_MINUTE, Duration.ofMinutes(1)));
@@ -140,6 +151,7 @@ public class RateLimitService {
         GENERAL,
         LOGIN,
         PASSWORD_RESET,
+        CONTACT_FORM,
         CHECKOUT,
         API
     }

@@ -15,6 +15,8 @@ interface Category {
 export default function AdminCategoriesPage() {
     const [categories, setCategories] = useState<Category[]>([]);
     const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name_asc' | 'name_desc'>('name_asc');
     const [isMenuOpen, setIsMenuOpen] = useState(false); // Modal state
     const [editingCat, setEditingCat] = useState<Category | null>(null);
     const [formName, setFormName] = useState('');
@@ -28,7 +30,7 @@ export default function AdminCategoriesPage() {
     const fetchCategories = async () => {
         setLoading(true);
         try {
-            const res = await fetchWithRefresh(`/api/categories`);
+            const res = await fetchWithRefresh(`/api/admin/categories`);
             if (res.ok) {
                 const data = await res.json();
                 // Data comes back as array
@@ -44,7 +46,7 @@ export default function AdminCategoriesPage() {
     const deleteCategory = async (id: number) => {
         if (!confirm('Are you sure you want to delete this category? Products in this category might be affected.')) return;
         try {
-            const res = await fetchWithRefresh(`/api/categories/${id}`, { method: 'DELETE' });
+            const res = await fetchWithRefresh(`/api/admin/categories/${id}`, { method: 'DELETE' });
             if (res.ok) {
                 fetchCategories();
             } else {
@@ -79,7 +81,7 @@ export default function AdminCategoriesPage() {
 
     const handleSave = async () => {
         if (!formName.trim()) return alert("Category Name is required.");
-        
+
         // Auto-generate slug if omitted
         const finalSlug = formSlug.trim() || autoGenerateSlug(formName);
 
@@ -87,7 +89,7 @@ export default function AdminCategoriesPage() {
         try {
             if (editingCat) {
                 // Update
-                const res = await fetchWithRefresh(`/api/categories/${editingCat.id}`, {
+                const res = await fetchWithRefresh(`/api/admin/categories/${editingCat.id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name: formName, slug: finalSlug })
@@ -95,7 +97,7 @@ export default function AdminCategoriesPage() {
                 if (!res.ok) throw new Error("Update failed");
             } else {
                 // Create
-                const res = await fetchWithRefresh(`/api/categories`, {
+                const res = await fetchWithRefresh(`/api/admin/categories`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name: formName, slug: finalSlug })
@@ -112,6 +114,20 @@ export default function AdminCategoriesPage() {
         }
     };
 
+    const displayedCategories = categories
+        .filter(category => {
+            const query = searchTerm.trim().toLowerCase();
+            if (!query) return true;
+            return category.name.toLowerCase().includes(query) || category.slug.toLowerCase().includes(query);
+        })
+        .sort((a, b) => {
+            if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+            if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
+            if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
+            return 0;
+        });
+
     if (loading) {
         return (
             <div className={styles.container}>
@@ -119,22 +135,24 @@ export default function AdminCategoriesPage() {
                     <h1 className={styles.heading}>Categories</h1>
                     <button className={styles.actionButton} onClick={() => openModal()}>Add New Category</button>
                 </div>
-                <table className={styles.categoryTable}>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Name</th>
-                            <th>Slug</th>
-                            <th>Created At</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {[...Array(5)].map((_, i) => (
-                            <TableRowSkeleton key={i} columns={5} />
-                        ))}
-                    </tbody>
-                </table>
+                <div className={styles.tableWrapper}>
+                    <table className={styles.categoryTable}>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Slug</th>
+                                <th>Created At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {[...Array(5)].map((_, i) => (
+                                <TableRowSkeleton key={i} columns={5} />
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         );
     }
@@ -146,37 +164,59 @@ export default function AdminCategoriesPage() {
                 <button className={styles.actionButton} onClick={() => openModal()}>Add New Category</button>
             </div>
 
-            <table className={styles.categoryTable}>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Slug</th>
-                        <th>Created At</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {categories.length === 0 ? (
+            <div className={styles.controls}>
+                <input
+                    type="text"
+                    className={styles.filterInput}
+                    placeholder="Search by category name or slug"
+                    value={searchTerm}
+                    onChange={e => setSearchTerm(e.target.value)}
+                />
+                <select className={styles.filterSelect} value={sortBy} onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'name_asc' | 'name_desc')}>
+                    <option value="name_asc">Sort: Name A-Z</option>
+                    <option value="name_desc">Sort: Name Z-A</option>
+                    <option value="newest">Sort: Newest</option>
+                    <option value="oldest">Sort: Oldest</option>
+                </select>
+            </div>
+
+            <div className={styles.tableWrapper}>
+                <table className={styles.categoryTable}>
+                    <thead>
                         <tr>
-                            <td colSpan={5} style={{textAlign: "center", padding: "2rem"}}>No categories found.</td>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Slug</th>
+                            <th>Created At</th>
+                            <th>Actions</th>
                         </tr>
-                    ) : categories.map(cat => (
-                        <tr key={cat.id} className={styles.tableRow}>
-                            <td className={styles.tableCell}>{cat.id}</td>
-                            <td className={styles.tableCell}><strong>{cat.name}</strong></td>
-                            <td className={styles.tableCell}>{cat.slug}</td>
-                            <td className={styles.tableCell}>{new Date(cat.createdAt).toLocaleDateString()}</td>
-                            <td className={styles.tableCell}>
-                                <div className={styles.actions}>
-                                    <button onClick={() => openModal(cat)} className={styles.actionButton}>Edit</button>
-                                    <button onClick={() => deleteCategory(cat.id)} className={styles.actionButton}>Delete</button>
-                                </div>
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        {categories.length === 0 ? (
+                            <tr>
+                                <td colSpan={5} style={{ textAlign: "center", padding: "2rem" }}>No categories found.</td>
+                            </tr>
+                        ) : displayedCategories.length === 0 ? (
+                            <tr>
+                                <td colSpan={5} className={styles.noResults}>No categories match the selected filters.</td>
+                            </tr>
+                        ) : displayedCategories.map(cat => (
+                            <tr key={cat.id} className={styles.tableRow}>
+                                <td className={styles.tableCell}>{cat.id}</td>
+                                <td className={styles.tableCell}><strong>{cat.name}</strong></td>
+                                <td className={styles.tableCell}>{cat.slug}</td>
+                                <td className={styles.tableCell}>{new Date(cat.createdAt).toLocaleDateString()}</td>
+                                <td className={styles.tableCell}>
+                                    <div className={styles.actions}>
+                                        <button onClick={() => openModal(cat)} className={styles.actionButton}>Edit</button>
+                                        <button onClick={() => deleteCategory(cat.id)} className={styles.actionButton}>Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
 
             {/* Modal */}
             {isMenuOpen && (
@@ -189,22 +229,22 @@ export default function AdminCategoriesPage() {
                         <div className={styles.modalBody}>
                             <div className={styles.formGroup}>
                                 <label>Category Name *</label>
-                                <input 
-                                    type="text" 
-                                    className={styles.formInput} 
-                                    value={formName} 
-                                    onChange={e => setFormName(e.target.value)} 
-                                    placeholder="e.g. Living Room Furniture" 
+                                <input
+                                    type="text"
+                                    className={styles.formInput}
+                                    value={formName}
+                                    onChange={e => setFormName(e.target.value)}
+                                    placeholder="e.g. Living Room Furniture"
                                 />
                             </div>
                             <div className={styles.formGroup}>
                                 <label>Slug (optional)</label>
-                                <input 
-                                    type="text" 
-                                    className={styles.formInput} 
-                                    value={formSlug} 
-                                    onChange={e => setFormSlug(e.target.value)} 
-                                    placeholder="Leave blank to auto-generate" 
+                                <input
+                                    type="text"
+                                    className={styles.formInput}
+                                    value={formSlug}
+                                    onChange={e => setFormSlug(e.target.value)}
+                                    placeholder="Leave blank to auto-generate"
                                 />
                             </div>
                         </div>

@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useEffect, useRef, JSX } from "react";
+import Link from "next/link";
 import styles from "./BannerCarousel.module.css";
 import Image from "next/image";
 
@@ -8,12 +9,13 @@ type Banner = {
   title: string;
   desc: string;
   cta: string;
+  link: string;
 };
 
 const banners: Banner[] = [
-  { img: "/banner1.jpg", title: "Winter Sale!", desc: "Save up to 40% on select gear.", cta: "Shop Sale" },
-  { img: "/banner2.jpg", title: "Camping Essentials", desc: "Gear up for adventure.", cta: "Explore" },
-  { img: "/banner3.jpg", title: "Join as a Member", desc: "Earn rewards for every purchase.", cta: "Learn More" }
+  { img: "/banner1.jpg", title: "Winter Sale!", desc: "Save up to 40% on select gear.", cta: "Shop Sale", link: "/shop" },
+  { img: "/banner2.jpg", title: "Camping Essentials", desc: "Gear up for adventure.", cta: "Explore", link: "/shop" },
+  { img: "/banner3.jpg", title: "Join as a Member", desc: "Earn rewards for every purchase.", cta: "Learn More", link: "/about" }
 ];
 
 export default function BannerCarousel(): JSX.Element {
@@ -66,7 +68,9 @@ export default function BannerCarousel(): JSX.Element {
             <div className={styles.overlay}>
               <h2>{b.title}</h2>
               <p>{b.desc}</p>
-              <button>{b.cta}</button>
+              <Link href={b.link} className={styles.ctaButton}>
+                {b.cta}
+              </Link>
             </div>
           </div>
         ))}

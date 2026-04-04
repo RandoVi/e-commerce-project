@@ -20,6 +20,10 @@ export default function EditProductPage() {
         categoryId: '',
         brand: '',
         sku: '',
+        lengthMm: '',
+        widthMm: '',
+        heightMm: '',
+        weightGrams: '',
         active: true
     });
     const [existingImages, setExistingImages] = useState<string[]>([]);
@@ -30,7 +34,7 @@ export default function EditProductPage() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-     
+
     const fetchProduct = useCallback(async () => {
         if (!id) return;
         setLoading(true);
@@ -38,14 +42,37 @@ export default function EditProductPage() {
             const res = await fetchWithRefresh(`/api/products/${id}`);
             if (res.ok) {
                 const data = await res.json();
+
+                let categoryId: string = data.categoryId || data.category?.id || '';
+                if (!categoryId && data.categoryName) {
+                    try {
+                        const categoriesRes = await fetchWithRefresh('/api/admin/categories');
+                        if (categoriesRes.ok) {
+                            const categories = await categoriesRes.json();
+                            const matchedCategory = Array.isArray(categories)
+                                ? categories.find((category: any) =>
+                                    category?.name?.toLowerCase() === String(data.categoryName).toLowerCase() ||
+                                    category?.slug?.toLowerCase() === String(data.categoryName).toLowerCase())
+                                : null;
+                            categoryId = matchedCategory?.id ? String(matchedCategory.id) : '';
+                        }
+                    } catch (categoryError) {
+                        console.warn('Failed to resolve product category for edit form', categoryError);
+                    }
+                }
+
                 setFormData({
                     name: data.name || '',
                     description: data.description || '',
-                    price: data.price || '',
-                    quantity: data.quantity || '',
-                    categoryId: data.category?.id || '',
-                    brand: data.brand || '',
+                    price: data.price ?? '',
+                    quantity: data.quantity ?? '',
+                    categoryId,
+                    brand: data.brand || data.brandName || data.brand?.name || '',
                     sku: data.sku || '',
+                    lengthMm: data.dimensions?.lengthMm ?? '',
+                    widthMm: data.dimensions?.widthMm ?? '',
+                    heightMm: data.dimensions?.heightMm ?? '',
+                    weightGrams: data.weight?.grams ?? '',
                     active: data.active !== false
                 });
                 setExistingImages(data.images?.map((img: any) => img.imageUrl) || []);
@@ -113,6 +140,10 @@ export default function EditProductPage() {
                 if (formData.brand) formDataToSend.append('brand', formData.brand);
                 formDataToSend.append('sku', formData.sku);
                 formDataToSend.append('active', formData.active.toString());
+                if (formData.lengthMm) formDataToSend.append('lengthMm', formData.lengthMm);
+                if (formData.widthMm) formDataToSend.append('widthMm', formData.widthMm);
+                if (formData.heightMm) formDataToSend.append('heightMm', formData.heightMm);
+                if (formData.weightGrams) formDataToSend.append('weightGrams', formData.weightGrams);
 
                 // Add existing images that weren't removed
                 const imagesToKeep = existingImages.filter(img => !removedImages.includes(img));
@@ -146,9 +177,14 @@ export default function EditProductPage() {
                         price: parseFloat(formData.price),
                         quantity: parseInt(formData.quantity),
                         sku: formData.sku,
+                        brand: formData.brand,
                         categoryId: formData.categoryId ? parseInt(formData.categoryId) : null,
                         imageUrls: existingImages,
-                        active: formData.active
+                        active: formData.active,
+                        lengthMm: formData.lengthMm ? parseInt(formData.lengthMm) : null,
+                        widthMm: formData.widthMm ? parseInt(formData.widthMm) : null,
+                        heightMm: formData.heightMm ? parseInt(formData.heightMm) : null,
+                        weightGrams: formData.weightGrams ? parseInt(formData.weightGrams) : null
                     })
                 });
 
@@ -244,6 +280,53 @@ export default function EditProductPage() {
                         <input
                             name="brand"
                             value={formData.brand}
+                            onChange={handleChange}
+                            className={styles.input}
+                        />
+                    </div>
+                </div>
+
+                <div className={styles.formRow}>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Length (mm) *</label>
+                        <input
+                            name="lengthMm"
+                            type="number"
+                            min="1"
+                            value={formData.lengthMm}
+                            onChange={handleChange}
+                            className={styles.input}
+                        />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Width (mm) *</label>
+                        <input
+                            name="widthMm"
+                            type="number"
+                            min="1"
+                            value={formData.widthMm}
+                            onChange={handleChange}
+                            className={styles.input}
+                        />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Height (mm) *</label>
+                        <input
+                            name="heightMm"
+                            type="number"
+                            min="1"
+                            value={formData.heightMm}
+                            onChange={handleChange}
+                            className={styles.input}
+                        />
+                    </div>
+                    <div className={styles.formGroup}>
+                        <label className={styles.label}>Weight (g) *</label>
+                        <input
+                            name="weightGrams"
+                            type="number"
+                            min="1"
+                            value={formData.weightGrams}
                             onChange={handleChange}
                             className={styles.input}
                         />

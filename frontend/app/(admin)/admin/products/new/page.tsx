@@ -53,33 +53,51 @@ export default function NewProductPage() {
         setError(null);
 
         try {
-            // Use FormData for multipart request if images are provided
-            const formDataToSend = new FormData();
-            formDataToSend.append('name', formData.name);
-            formDataToSend.append('description', formData.description);
-            formDataToSend.append('price', formData.price);
-            formDataToSend.append('quantity', formData.quantity);
-            if (formData.categoryId) formDataToSend.append('categoryId', formData.categoryId);
-            if (formData.brand) formDataToSend.append('brand', formData.brand);
-            formDataToSend.append('sku', formData.sku);
-            if (formData.lengthMm) formDataToSend.append('lengthMm', formData.lengthMm);
-            if (formData.widthMm) formDataToSend.append('widthMm', formData.widthMm);
-            if (formData.heightMm) formDataToSend.append('heightMm', formData.heightMm);
-            if (formData.weightGrams) formDataToSend.append('weightGrams', formData.weightGrams);
+            const hasImages = images.length > 0;
+            let res: Response;
 
-            // Add images
-            images.forEach(image => {
-                formDataToSend.append('images', image);
-            });
+            if (hasImages) {
+                const formDataToSend = new FormData();
+                formDataToSend.append('name', formData.name);
+                formDataToSend.append('description', formData.description);
+                formDataToSend.append('price', formData.price);
+                formDataToSend.append('quantity', formData.quantity);
+                if (formData.categoryId) formDataToSend.append('categoryId', formData.categoryId);
+                if (formData.brand) formDataToSend.append('brand', formData.brand);
+                formDataToSend.append('sku', formData.sku);
+                if (formData.lengthMm) formDataToSend.append('lengthMm', formData.lengthMm);
+                if (formData.widthMm) formDataToSend.append('widthMm', formData.widthMm);
+                if (formData.heightMm) formDataToSend.append('heightMm', formData.heightMm);
+                if (formData.weightGrams) formDataToSend.append('weightGrams', formData.weightGrams);
 
-            const endpoint = images.length > 0 ?
-                `/api/admin/products/with-images` :
-                `/api/admin/products`;
+                images.forEach(image => {
+                    formDataToSend.append('images', image);
+                });
 
-            const res = await fetchWithRefresh(endpoint, {
-                method: 'POST',
-                body: formDataToSend
-            });
+                res = await fetchWithRefresh(`/api/admin/products/with-images`, {
+                    method: 'POST',
+                    body: formDataToSend
+                });
+            } else {
+                res = await fetchWithRefresh(`/api/admin/products`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: formData.name,
+                        description: formData.description,
+                        price: formData.price,
+                        quantity: formData.quantity,
+                        sku: formData.sku,
+                        categoryId: formData.categoryId || null,
+                        brand: formData.brand || null,
+                        imageUrls: [],
+                        lengthMm: formData.lengthMm,
+                        widthMm: formData.widthMm,
+                        heightMm: formData.heightMm,
+                        weightGrams: formData.weightGrams
+                    })
+                });
+            }
 
             if (res.ok) {
                 router.push('/admin/products');

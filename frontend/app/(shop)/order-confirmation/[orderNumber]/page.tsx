@@ -49,6 +49,45 @@ interface OrderDetails {
     deliveredAt?: string;
 }
 
+function formatDateLabel(dateValue: Date): string {
+    return dateValue.toLocaleDateString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
+}
+
+function getEstimatedDelivery(order: OrderDetails): string | null {
+    // Only show estimated delivery for paid orders
+    if (!order.paidAt && order.status === 'PROCESSING') {
+        return null;
+    }
+
+    if (order.status === 'CANCELLED') {
+        return null;
+    }
+
+    if (order.status === 'DELIVERED' && order.deliveredAt) {
+        return `Delivered on ${formatDateLabel(new Date(order.deliveredAt))}`;
+    }
+
+    if (order.status === 'SHIPPED' && order.shippedAt) {
+        const estimate = new Date(order.shippedAt);
+        estimate.setDate(estimate.getDate() + 4);
+        return `Estimated delivery: ${formatDateLabel(estimate)}`;
+    }
+
+    // Only show estimated delivery for paid orders
+    if (order.paidAt) {
+        const placedAt = new Date(order.createdAt);
+        placedAt.setDate(placedAt.getDate() + 7);
+        return `Estimated delivery: ${formatDateLabel(placedAt)}`;
+    }
+
+    return null;
+}
+
 export default function OrderConfirmationPage() {
     const params = useParams();
     const orderNumber = params.orderNumber as string;
@@ -94,6 +133,8 @@ export default function OrderConfirmationPage() {
         );
     }
 
+    const estimatedDeliveryText = order ? getEstimatedDelivery(order) : null;
+
     return (
         <div className={styles['confirmation-container']}>
             <div className={styles['success-icon']}>✓</div>
@@ -105,6 +146,12 @@ export default function OrderConfirmationPage() {
                     "Your payment is being processed. You can cancel the order while it's being processed." :
                     "Thank you for your purchase! We've sent a confirmation email to your inbox."}
             </p>
+
+            {estimatedDeliveryText && (
+                <p className={styles['estimated-delivery']}>
+                    {estimatedDeliveryText}
+                </p>
+            )}
 
             {order && (
                 <div className={styles['order-details']}>

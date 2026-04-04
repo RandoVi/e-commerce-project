@@ -9,8 +9,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
-
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -69,19 +67,31 @@ public class BulkUploadWithFilesService {
     @Transactional
     public BulkUploadResult bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles)
             throws IOException {
+        Map<String, String> filenameToUrlMap = new HashMap<>();
 
-        // Step 1: Upload all image files
-        Map<String, String> filenameToUrlMap = uploadImageFiles(imageFiles);
+        try {
+            // Step 1: Upload all image files
+            filenameToUrlMap = uploadImageFiles(imageFiles);
 
-        // Step 2: Parse JSON product data (lenient per-row parsing)
-        List<BulkProductUploadRow> products = parseJsonContent(productsJson);
+            // Step 2: Parse JSON product data (lenient per-row parsing)
+            List<BulkProductUploadRow> products = parseJsonContent(productsJson);
 
-        if (products == null || products.isEmpty()) {
-            return new BulkUploadResult(0, 0, 0, new ArrayList<>());
+            if (products == null || products.isEmpty()) {
+                return new BulkUploadResult(0, 0, 0, new ArrayList<>());
+            }
+
+            // Step 3: Process products with image file references
+            return processProductsWithImages(products, filenameToUrlMap);
+        } catch (Exception e) {
+            rollbackUploadedFiles(filenameToUrlMap.values());
+            if (e instanceof IOException ioException) {
+                throw ioException;
+            }
+            if (e instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new IOException("Bulk upload with files failed", e);
         }
-
-        // Step 3: Process products with image file references
-        return processProductsWithImages(products, filenameToUrlMap);
     }
 
     /**
@@ -125,6 +135,11 @@ public class BulkUploadWithFilesService {
 
                 row.setSku(node.path("sku").asText(null));
 
+                parseRequiredPositiveInt(node, "lengthMm").ifPresent(value -> row.setLengthMm(value.intValue()));
+                parseRequiredPositiveInt(node, "widthMm").ifPresent(value -> row.setWidthMm(value.intValue()));
+                parseRequiredPositiveInt(node, "heightMm").ifPresent(value -> row.setHeightMm(value.intValue()));
+                parseRequiredPositiveInt(node, "weightGrams").ifPresent(value -> row.setWeightGrams(value.intValue()));
+
                 String catStr = node.path("categoryId").asText(null);
                 try {
                     if (catStr != null && !catStr.isBlank()) {
@@ -165,20 +180,32 @@ public class BulkUploadWithFilesService {
     @Transactional
     public BulkUploadResult bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles)
             throws IOException {
+        Map<String, String> filenameToUrlMap = new HashMap<>();
 
-        // Step 1: Upload all image files
-        Map<String, String> filenameToUrlMap = uploadImageFiles(imageFiles);
+        try {
+            // Step 1: Upload all image files
+            filenameToUrlMap = uploadImageFiles(imageFiles);
 
-        // Step 2: Parse CSV product data
-        String csvContent = new String(csvFile.getBytes());
-        List<BulkProductUploadRow> products = parseCsvContent(csvContent);
+            // Step 2: Parse CSV product data
+            String csvContent = new String(csvFile.getBytes());
+            List<BulkProductUploadRow> products = parseCsvContent(csvContent);
 
-        if (products == null || products.isEmpty()) {
-            return new BulkUploadResult(0, 0, 0, new ArrayList<>());
+            if (products == null || products.isEmpty()) {
+                return new BulkUploadResult(0, 0, 0, new ArrayList<>());
+            }
+
+            // Step 3: Process products with image file references
+            return processProductsWithImages(products, filenameToUrlMap);
+        } catch (Exception e) {
+            rollbackUploadedFiles(filenameToUrlMap.values());
+            if (e instanceof IOException ioException) {
+                throw ioException;
+            }
+            if (e instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new IOException("Bulk upload with files failed", e);
         }
-
-        // Step 3: Process products with image file references
-        return processProductsWithImages(products, filenameToUrlMap);
     }
 
     /**
@@ -186,22 +213,50 @@ public class BulkUploadWithFilesService {
      */
     private Map<String, String> uploadImageFiles(List<MultipartFile> imageFiles) throws IOException {
         Map<String, String> filenameToUrlMap = new HashMap<>();
+        List<String> uploadedUrls = new ArrayList<>();
 
         if (imageFiles == null || imageFiles.isEmpty()) {
             return filenameToUrlMap;
         }
 
-        for (MultipartFile imageFile : imageFiles) {
-            if (!imageFile.isEmpty()) {
-                String originalFilename = imageFile.getOriginalFilename();
-                if (originalFilename != null) {
-                    String uploadedUrl = fileUploadService.uploadFile(imageFile);
-                    filenameToUrlMap.put(originalFilename, uploadedUrl);
+        try {
+            for (MultipartFile imageFile : imageFiles) {
+                if (!imageFile.isEmpty()) {
+                    String originalFilename = imageFile.getOriginalFilename();
+                    if (originalFilename != null) {
+                        String uploadedUrl = fileUploadService.uploadFile(imageFile);
+                        uploadedUrls.add(uploadedUrl);
+                        filenameToUrlMap.put(originalFilename, uploadedUrl);
+                    }
                 }
             }
+
+            return filenameToUrlMap;
+        } catch (IOException | RuntimeException e) {
+            rollbackUploadedFiles(uploadedUrls);
+            throw e;
+        }
+    }
+
+    /**
+     * Roll back uploaded files by deleting their URLs. Best-effort cleanup only.
+     */
+    private void rollbackUploadedFiles(Iterable<String> uploadedUrls) {
+        if (uploadedUrls == null) {
+            return;
         }
 
-        return filenameToUrlMap;
+        for (String uploadedUrl : uploadedUrls) {
+            if (uploadedUrl == null || uploadedUrl.isBlank()) {
+                continue;
+            }
+
+            try {
+                fileUploadService.deleteFile(uploadedUrl);
+            } catch (Exception ignored) {
+                // Best-effort rollback only.
+            }
+        }
     }
 
     /**
@@ -222,6 +277,7 @@ public class BulkUploadWithFilesService {
         List<BulkUploadResult.RowResult> results = new ArrayList<>();
         List<Product> productsToSave = new ArrayList<>();
         List<BulkProductUploadRow> validOriginalRows = new ArrayList<>();
+        List<Integer> validRowNumbers = new ArrayList<>();
 
         int rowNumber = 1;
         for (BulkProductUploadRow row : products) {
@@ -241,9 +297,20 @@ public class BulkUploadWithFilesService {
                 Product product = createProductFromRow(row);
 
                 // Resolve and attach images for this product
-                List<String> resolvedImageUrls = resolveImageFilenames(
+                ResolutionResult resolution = resolveImageFilenames(
                         row.getImageFilenames(),
                         filenameToUrlMap);
+
+                if (!filenameToUrlMap.isEmpty() && !resolution.getMissingFilenames().isEmpty()) {
+                    results.add(BulkUploadResult.RowResult.failure(
+                            rowNumber,
+                            row.getName(),
+                            "Missing uploaded image files: " + String.join(", ", resolution.getMissingFilenames())));
+                    rowNumber++;
+                    continue;
+                }
+
+                List<String> resolvedImageUrls = resolution.getResolvedUrls();
 
                 if (resolvedImageUrls != null && !resolvedImageUrls.isEmpty()) {
                     List<ProductImage> productImages = new ArrayList<>();
@@ -260,6 +327,7 @@ public class BulkUploadWithFilesService {
 
                 productsToSave.add(product);
                 validOriginalRows.add(row);
+                validRowNumbers.add(rowNumber);
 
             } catch (Exception e) {
                 results.add(BulkUploadResult.RowResult.failure(
@@ -273,8 +341,6 @@ public class BulkUploadWithFilesService {
         // Save all valid products (images will be saved via cascading)
         List<Product> savedProducts = new ArrayList<>();
         if (!productsToSave.isEmpty()) {
-            // Debug: log counts to help diagnose test issues
-            System.out.println("DEBUG parse: totalRows=" + products.size() + " validToSave=" + productsToSave.size());
             savedProducts = productRepository.saveAll(productsToSave);
 
             // Build success results for saved products using corresponding original rows
@@ -283,7 +349,7 @@ public class BulkUploadWithFilesService {
                 BulkProductUploadRow originalRow = validOriginalRows.get(i);
 
                 results.add(BulkUploadResult.RowResult.success(
-                        i + 1,
+                        validRowNumbers.get(i),
                         savedProduct.getId(),
                         originalRow.getName()));
             }
@@ -305,27 +371,63 @@ public class BulkUploadWithFilesService {
     /**
      * Resolve image filenames to actual uploaded URLs
      */
-    private List<String> resolveImageFilenames(List<String> filenames, Map<String, String> filenameToUrlMap) {
-        if (filenames == null || filenames.isEmpty()) {
-            return new ArrayList<>();
+    /**
+     * Result object for filename resolution
+     */
+    private static class ResolutionResult {
+        private final List<String> resolvedUrls;
+        private final List<String> missingFilenames;
+
+        ResolutionResult(List<String> resolvedUrls, List<String> missingFilenames) {
+            this.resolvedUrls = resolvedUrls;
+            this.missingFilenames = missingFilenames;
         }
 
-        return filenames.stream()
-                .filter(filename -> filename != null && !filename.isBlank())
-                .map(filename -> {
-                    // First try exact match
-                    if (filenameToUrlMap.containsKey(filename)) {
-                        return filenameToUrlMap.get(filename);
-                    }
+        List<String> getResolvedUrls() {
+            return resolvedUrls;
+        }
 
-                    // Try case-insensitive match
-                    return filenameToUrlMap.entrySet().stream()
-                            .filter(e -> e.getKey().equalsIgnoreCase(filename))
-                            .map(Map.Entry::getValue)
-                            .findFirst()
-                            .orElse(filename); // Return original filename if not found (will be validated later)
-                })
-                .collect(Collectors.toList());
+        List<String> getMissingFilenames() {
+            return missingFilenames;
+        }
+    }
+
+    /**
+     * Resolve image filenames to actual uploaded URLs and collect missing names
+     */
+    private ResolutionResult resolveImageFilenames(List<String> filenames, Map<String, String> filenameToUrlMap) {
+        List<String> resolved = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+
+        if (filenames == null || filenames.isEmpty()) {
+            return new ResolutionResult(resolved, missing);
+        }
+
+        for (String filename : filenames) {
+            if (filename == null || filename.isBlank())
+                continue;
+
+            // Exact match
+            if (filenameToUrlMap.containsKey(filename)) {
+                resolved.add(filenameToUrlMap.get(filename));
+                continue;
+            }
+
+            // Case-insensitive match
+            String found = filenameToUrlMap.entrySet().stream()
+                    .filter(e -> e.getKey().equalsIgnoreCase(filename))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElse(null);
+
+            if (found != null) {
+                resolved.add(found);
+            } else {
+                missing.add(filename);
+            }
+        }
+
+        return new ResolutionResult(resolved, missing);
     }
 
     /**
@@ -375,6 +477,12 @@ public class BulkUploadWithFilesService {
 
                     row.setSku(getSafeValue(record, "sku"));
 
+                    parseRequiredPositiveInt(record, "lengthMm").ifPresent(value -> row.setLengthMm(value.intValue()));
+                    parseRequiredPositiveInt(record, "widthMm").ifPresent(value -> row.setWidthMm(value.intValue()));
+                    parseRequiredPositiveInt(record, "heightMm").ifPresent(value -> row.setHeightMm(value.intValue()));
+                    parseRequiredPositiveInt(record, "weightGrams")
+                            .ifPresent(value -> row.setWeightGrams(value.intValue()));
+
                     // Parse category_id from string
                     try {
                         String catIdStr = getSafeValue(record, "category_id");
@@ -393,7 +501,10 @@ public class BulkUploadWithFilesService {
                     // Parse image filenames (comma-separated in CSV)
                     String imageStr = getSafeValue(record, "image_filenames");
                     if (imageStr != null && !imageStr.isBlank()) {
-                        List<String> imageFilenames = List.of(imageStr.split(",\\s*"));
+                        List<String> imageFilenames = java.util.Arrays.stream(imageStr.split(",\\s*"))
+                                .filter(s -> s != null && !s.isBlank())
+                                .map(String::trim)
+                                .toList();
                         row.setImageFilenames(imageFilenames);
                     }
 
@@ -435,6 +546,15 @@ public class BulkUploadWithFilesService {
         product.setSku(row.getSku());
         product.setCreatedAt(Instant.now());
 
+        if (row.getLengthMm() <= 0 || row.getWidthMm() <= 0 || row.getHeightMm() <= 0 || row.getWeightGrams() <= 0) {
+            throw new IllegalArgumentException(
+                    "All dimensions and weight are required and must be positive integers for each product");
+        }
+
+        product.setDimensions(new kood.eshop.product.entity.Dimensions(
+                row.getLengthMm(), row.getWidthMm(), row.getHeightMm()));
+        product.setWeight(new kood.eshop.product.entity.Weight(row.getWeightGrams()));
+
         // Handle category
         if (row.getCategoryId() != null) {
             try {
@@ -458,5 +578,39 @@ public class BulkUploadWithFilesService {
         }
 
         return product;
+    }
+
+    private java.util.Optional<Integer> parseRequiredPositiveInt(CSVRecord record, String columnName) {
+        String value = getSafeValue(record, columnName);
+        if (value == null || value.isBlank()) {
+            return java.util.Optional.empty();
+        }
+
+        try {
+            int parsed = Integer.parseInt(value.trim());
+            if (parsed > 0) {
+                return java.util.Optional.of(parsed);
+            }
+        } catch (NumberFormatException ignored) {
+        }
+
+        return java.util.Optional.empty();
+    }
+
+    private java.util.Optional<Integer> parseRequiredPositiveInt(com.fasterxml.jackson.databind.JsonNode node,
+            String fieldName) {
+        if (node == null || !node.has(fieldName) || node.get(fieldName).isNull()) {
+            return java.util.Optional.empty();
+        }
+
+        try {
+            int parsed = node.get(fieldName).asInt(Integer.MIN_VALUE);
+            if (parsed > 0) {
+                return java.util.Optional.of(parsed);
+            }
+        } catch (Exception ignored) {
+        }
+
+        return java.util.Optional.empty();
     }
 }

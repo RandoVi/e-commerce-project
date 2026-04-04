@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 
 import styles from "../../../../styles/shop.module.css"
@@ -40,6 +40,7 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [categoryResolved, setCategoryResolved] = useState(false);
   const { viewMode, setViewMode } = useViewMode();
+  const requestIdRef = useRef(0);
 
   const searchParams = useSearchParams();
   const searchParamsString = searchParams.toString();
@@ -50,6 +51,32 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
   const sortBy = searchParams.get("sort") || "featured";
   const categoryParam = categories[0] ?? "";
 
+  const buildApiParamsFromSearch = useCallback((baseParams: Record<string, string | string[]>) => {
+    const normalized: Record<string, string | string[]> = { ...baseParams };
+
+    searchParams.forEach((value, key) => {
+      if (key === "search" || key === "sort") return;
+      if (!value) return;
+
+      if (key === "price") {
+        normalized.maxPrice = value;
+        return;
+      }
+
+      if (normalized[key]) {
+        if (Array.isArray(normalized[key])) {
+          (normalized[key] as string[]).push(value);
+        } else {
+          normalized[key] = [normalized[key] as string, value];
+        }
+      } else {
+        normalized[key] = value;
+      }
+    });
+
+    return normalized;
+  }, [searchParamsString]);
+
 
 
   // Resolve category parameter (ID or slug) to category ID
@@ -57,6 +84,10 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
     let cancelled = false;
 
     async function resolveCategoryId() {
+      if (!resolvedParams) {
+        return;
+      }
+
       setCategoryResolved(false);
 
       if (!categoryParam) {
@@ -93,12 +124,15 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
     resolveCategoryId();
 
     return () => { cancelled = true; };
-  }, [categoryParam]);
+  }, [categoryParam, resolvedParams]);
 
   // Fetch products when category or search params change
   const loadProducts = useCallback(async () => {
-    if (!categoryResolved) return;
+    if (!resolvedParams) {
+      return;
+    }
 
+    const requestId = ++requestIdRef.current;
     setLoading(true);
 
     const apiParams: Record<string, string | string[]> = {};
@@ -132,43 +166,42 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
       apiParams.sort = backendSort;
     }
 
-    // Aggregate repeated params into arrays so fetchProducts can send repeated keys
-    searchParams.forEach((value, key) => {
-      if (key === "search" || key === "sort") return; // already handled
-      if (!value) return;
+    const normalizedParams = buildApiParamsFromSearch(apiParams);
 
-      if (apiParams[key]) {
-        if (Array.isArray(apiParams[key])) {
-          (apiParams[key] as string[]).push(value);
-        } else {
-          apiParams[key] = [apiParams[key] as string, value];
-        }
-      } else {
-        apiParams[key] = value;
-      }
-    });
-
-    console.log("Fetching products with params:", apiParams);
+    console.log("Fetching products with params:", normalizedParams);
 
     try {
       const [productsData, filtersData] = await Promise.all([
-        fetchProducts(apiParams),
-        fetchFilters(apiParams).catch(() => [])
+        fetchProducts(normalizedParams),
+        fetchFilters(normalizedParams).catch(() => [])
       ]);
+
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
 
       setProducts(productsData);
       setFilters(filtersData);
     } catch (error) {
       console.error("Failed to fetch products:", error);
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
       setProducts(undefined);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [categoryId, categoryResolved, searchQuery, searchParamsString]);
+  }, [categoryId, searchQuery, searchParamsString, resolvedParams, buildApiParamsFromSearch]);
 
+  // Fetch products immediately when category is resolved or params change
+  // Only fetch when categoryResolved is true to ensure categoryId is available if needed
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    if (categoryResolved) {
+      loadProducts();
+    }
+  }, [loadProducts, categoryResolved]);
 
   if (!resolvedParams) {
     return <ShopPageSkeleton />;
@@ -272,6 +305,7 @@ function ShopPageInner({ params }: { params: Promise<{ categories?: string[] }> 
           </aside>
 
           <div className={styles.productsArea}>
+            <h1 className={styles.pageTitle}>{categories[0] ?? 'Shop'}</h1>
             <Breadcrumbs categories={categories} />
             <div className={styles.shopHeader}>
               {searchQuery && (

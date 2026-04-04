@@ -111,9 +111,15 @@
 .imageWrapper {
   position: relative;
   width: 100%;
-  padding-bottom: 100%;
+  padding-bottom: 78%;
   overflow: hidden;
   background: #f3f4f6;
+}
+
+@media (min-width: 1025px) {
+  .imageWrapper {
+    padding-bottom: 68%;
+  }
 }
 
 .productImage {
@@ -148,7 +154,7 @@
 }
 
 .productInfo {
-  padding: 1.5rem;
+  padding: 1.25rem 1.25rem 1rem;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
@@ -215,6 +221,11 @@
   margin: 0 0 1rem 0;
   line-height: 1.4;
   flex-grow: 1;
+  line-clamp: 3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .footer {
@@ -245,6 +256,12 @@
   white-space: nowrap;
   width: 100%;
   margin: 1rem 1.5rem 1.5rem 1.5rem;
+}
+
+@media (min-width: 1025px) {
+  .addToCart {
+    margin: 0.85rem 1.25rem 1.25rem;
+  }
 }
 
 .addToCart:hover:not(:disabled) {

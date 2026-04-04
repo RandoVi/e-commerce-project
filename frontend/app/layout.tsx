@@ -10,15 +10,16 @@ export default async function RootLayout({
 }>) {
   const nonce = (await headers()).get('x-nonce') ?? '';
   return (
-    <html>
+    <html lang="en">
       <head>
-        <title>dot-com-retail</title>
-        <meta name="description" content="E-commerce project" />
+        <title>Campers Inc - Outdoor Gear</title>
+        <meta name="description" content="Quality camping and outdoor equipment" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Script src="https://inaadress.maaamet.ee/inaadress/js/inaadress.min.js?d=20220510" strategy="afterInteractive" />
       </head>
       <body className="layoutContainer">
         <MainLayoutStructure>
-          <main className="mainContent">{children}</main>
+          <div className="mainContent">{children}</div>
         </MainLayoutStructure>
       </body>
     </html>

@@ -1,0 +1,186 @@
+.header {
+  --bg: linear-gradient(135deg, #e8f0e8 0%, #d4e5d4 100%);
+  background: var(--bg);
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  border-bottom: 1px solid #a8c8a8;
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+}
+
+.logoLink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #1a4a1a;
+  text-decoration: none;
+}
+
+.siteTitle {
+  font-weight: 800;
+  font-size: clamp(1rem, 2.2vw, 1.5rem);
+  line-height: 1;
+}
+
+.desktopNav {
+  display: flex;
+  gap: 1rem;
+}
+
+.navLink {
+  color: #1a4a1a;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: clamp(0.85rem, 1.2vw, 0.95rem);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cart {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem;
+}
+
+.cartBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  background: #4a7a4a;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 10px;
+  margin-left: 6px;
+}
+
+.burger {
+  display: none;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1.25rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.burgerIcon {
+  font-size: 1.25rem;
+}
+
+.mobileMenu {
+  display: none;
+}
+
+.mobileNav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.mobileNavLink {
+  display: block;
+  padding: 0.6rem 0.75rem;
+  text-decoration: none;
+  color: #1a4a1a;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mobileNavLink:focus-visible {
+  outline: 2px solid #1a4a1a;
+}
+
+.open {
+  display: block;
+}
+
+/* Breakpoints: make layout adapt fluidly to requested widths */
+@media (max-width: 1440px) {
+  .inner {
+    padding: 0.75rem 1rem;
+  }
+}
+
+@media (max-width: 1024px) {
+  .desktopNav {
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .desktopNav {
+    display: none;
+  }
+  .burger {
+    display: inline-flex;
+  }
+  .mobileMenu {
+    display: none;
+  }
+  .mobileMenu.open {
+    display: block;
+  }
+
+  /* Mobile menu should scroll when it doesn't fit on screen */
+  .mobileMenu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    background: #ffffff;
+    border-top: 1px solid #e6e6e6;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    z-index: 130;
+  }
+}
+
+/* Hide mobile-specific header on larger screens so desktop header (existing Header.tsx) can be used */
+@media (min-width: 769px) {
+  .header {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .inner {
+    padding: 0.5rem 0.6rem;
+  }
+  .siteTitle {
+    font-size: clamp(0.95rem, 4vw, 1.15rem);
+  }
+}
+
+/* Ensure readable at 200% zoom by using relative units and generous spacing */
+:global(*) {
+  box-sizing: border-box;
+}

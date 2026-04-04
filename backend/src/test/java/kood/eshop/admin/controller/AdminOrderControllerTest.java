@@ -96,7 +96,7 @@ public class AdminOrderControllerTest {
                                 .thenReturn(null);
 
                 mockMvc.perform(get("/api/admin/orders")
-                                .param("status", "PENDING")
+                                .param("status", "PROCESSING")
                                 .with(csrf()))
                                 .andReturn();
 

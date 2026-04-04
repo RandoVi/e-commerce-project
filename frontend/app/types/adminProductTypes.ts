@@ -7,6 +7,8 @@ export interface Product {
     sku: string;
     categoryId: number;
     categoryName: string;
+    brandId?: number;
+    brandName?: string;
     category?: { name: string };
     imageUrls: string[];
     active: boolean;

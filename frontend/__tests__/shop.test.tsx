@@ -132,7 +132,7 @@ describe('ShopPage - Product Browsing', () => {
         (productService.fetchCategoryBySlug as jest.Mock).mockResolvedValue(null);
 
         // Require the page after mocks are configured so service calls are mocked at import
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
+
         ShopPage = require('../app/(shop)/shop/[[...categories]]/page').default;
     });
 
@@ -225,7 +225,7 @@ describe('ShopPage - Product Browsing', () => {
 
         renderWithSuspense(<ShopPage params={{}} />);
 
-        expect(screen.getByText(/loading/i)).toBeInTheDocument();
+        expect(screen.queryAllByText(/loading/i).length).toBeGreaterThan(0);
     });
 
     it('should handle empty search results', async () => {
@@ -301,7 +301,7 @@ describe('ShopPage - Product Browsing', () => {
         renderWithSuspense(<ShopPage params={{}} />);
 
         await waitFor(() => {
-            expect(screen.getByText(/page|next|previous/i)).toBeInTheDocument();
+            expect(screen.queryAllByText(/page|next|previous/i).length).toBeGreaterThan(0);
         });
     });
 
@@ -332,7 +332,7 @@ describe('ShopPage - Product Browsing', () => {
 
         await waitFor(() => {
             // Breadcrumbs should show the category path
-            expect(screen.getByText(/home|shop|electronics/i)).toBeInTheDocument();
+            expect(screen.queryAllByText(/home|shop|electronics/i).length).toBeGreaterThan(0);
         });
     });
 

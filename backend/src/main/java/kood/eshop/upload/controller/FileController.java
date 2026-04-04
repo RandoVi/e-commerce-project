@@ -3,9 +3,11 @@ package kood.eshop.upload.controller;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.net.URLConnection;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,6 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/files")
 public class FileController {
 
+    private static final String FALLBACK_UPLOAD_DIR_NAME = "i-love-shopping-uploads";
+
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
@@ -37,30 +41,31 @@ public class FileController {
                 return ResponseEntity.badRequest().build();
             }
 
-            Path filePath = Paths.get(uploadDir).resolve(filename).normalize();
-            Path uploadPath = Paths.get(uploadDir).normalize();
+            Resource resource;
+            String contentType = null;
 
-            // Ensure the resolved file is within the upload directory
-            if (!filePath.startsWith(uploadPath)) {
+            Path filePath = resolveExistingUploadFilePath(filename);
+            if (filePath == null) {
                 return ResponseEntity.badRequest().build();
             }
 
-            if (!Files.exists(filePath)) {
-                return ResponseEntity.notFound().build();
+            if (Files.exists(filePath) && Files.isRegularFile(filePath)) {
+                contentType = Files.probeContentType(filePath);
+                resource = new FileSystemResource(filePath);
+            } else {
+                ClassPathResource classPathResource = new ClassPathResource("uploads/" + filename);
+                if (!classPathResource.exists() || !classPathResource.isReadable()) {
+                    return ResponseEntity.notFound().build();
+                }
+                resource = classPathResource;
             }
 
-            // Check if it's a regular file (not directory)
-            if (!Files.isRegularFile(filePath)) {
-                return ResponseEntity.badRequest().build();
+            if (contentType == null) {
+                contentType = URLConnection.guessContentTypeFromName(filename);
             }
-
-            // Determine content type
-            String contentType = Files.probeContentType(filePath);
             if (contentType == null) {
                 contentType = "application/octet-stream";
             }
-
-            Resource resource = new FileSystemResource(filePath);
 
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
@@ -71,5 +76,25 @@ public class FileController {
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    private Path resolveExistingUploadFilePath(String filename) {
+        if (filename == null || filename.isEmpty() ||
+                filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+            return null;
+        }
+
+        Path primary = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Path fallback = Paths.get(System.getProperty("java.io.tmpdir"), FALLBACK_UPLOAD_DIR_NAME)
+                .toAbsolutePath().normalize();
+
+        for (Path uploadPath : new Path[] { primary, fallback }) {
+            Path filePath = uploadPath.resolve(filename).normalize();
+            if (filePath.startsWith(uploadPath) && Files.exists(filePath) && Files.isRegularFile(filePath)) {
+                return filePath;
+            }
+        }
+
+        return primary.resolve(filename).normalize();
     }
 }

@@ -253,6 +253,7 @@ public class JwtService {
         Instant now = Instant.now();
         Instant expiryDate = now.plusSeconds(getRefreshTokenExpirySeconds());
         RefreshToken refreshTokenEntity = new RefreshToken(user, refreshToken, now, expiryDate);
+        refreshTokenEntity.setTokenHash(emailHashService.generateTokenHash(refreshToken));
         refreshTokenRepository.save(refreshTokenEntity);
 
         return new TokenPair(accessToken, refreshToken);
@@ -273,7 +274,8 @@ public class JwtService {
             throw new InvalidTokenException("Refresh token has been revoked");
         }
 
-        Optional<RefreshToken> storedToken = refreshTokenRepository.findByToken(refreshToken);
+        String refreshTokenHash = emailHashService.generateTokenHash(refreshToken);
+        Optional<RefreshToken> storedToken = refreshTokenRepository.findByTokenHash(refreshTokenHash);
         if (storedToken.isEmpty()) {
             throw new InvalidTokenException("Refresh token not found in database");
         }

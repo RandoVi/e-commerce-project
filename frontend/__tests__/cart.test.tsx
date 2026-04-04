@@ -50,6 +50,11 @@ jest.mock('next/image', () => ({
     },
 }));
 
+jest.mock('../app/components/ProductRecommendations/ProductRecommendations', () => ({
+    __esModule: true,
+    default: () => <div data-testid="product-recommendations" />,
+}));
+
 describe('CartPage - Shopping Cart', () => {
     const mockCartItems = [
         {

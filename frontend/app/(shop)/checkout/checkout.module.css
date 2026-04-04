@@ -249,11 +249,11 @@
   align-items: center;
   justify-content: center;
 
-.pageTitle {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0 0 1.5rem;
-}
+  .pageTitle {
+    font-size: 2rem;
+    font-weight: 700;
+    margin: 0 0 1.5rem;
+  }
   min-height: 400px;
   text-align: center;
   color: #374151;

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 
 import { FilterOption } from "../../../types/types";
@@ -16,6 +16,10 @@ export default function RangeSliderFilter({ filter, appliedValue, onFilterChange
     const min = filter.min ?? 0;
     const max = filter.max ?? 100;
     const [sliderValue, setSliderValue] = useState(appliedValue || String(max));
+
+    useEffect(() => {
+        setSliderValue(appliedValue || String(max));
+    }, [appliedValue, max]);
 
     // Currency formatter
     const formatCurrency = (value: number | string) => `$${value}`;

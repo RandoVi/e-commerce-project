@@ -178,6 +178,17 @@ public class ProductSpecifications {
     }
 
     /**
+     * Filter by a set of product IDs.
+     */
+    public static Specification<Product> hasIdIn(Collection<Long> productIds) {
+        return (root, query, cb) -> {
+            if (productIds == null || productIds.isEmpty())
+                return null;
+            return root.get("id").in(productIds);
+        };
+    }
+
+    /**
      * Weight filters operate on embedded `weight.grams` field
      */
     public static Specification<Product> weightGreaterThanOrEqual(Integer minGrams) {

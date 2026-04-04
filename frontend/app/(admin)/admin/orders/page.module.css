@@ -31,19 +31,22 @@
 }
 
 .backButton {
-  background: #6b7280;
+  background: linear-gradient(135deg, #2d6a2d 0%, #1a4d1a 100%);
   color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
   text-decoration: none;
-  font-weight: 500;
-  transition: background 0.2s ease;
-  font-size: 0.875rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  font-size: 0.95rem;
   white-space: nowrap;
+  display: inline-block;
+  box-shadow: 0 4px 12px rgba(45, 106, 45, 0.2);
 }
 
 .backButton:hover {
-  background: #5a6370;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(45, 106, 45, 0.3);
 }
 
 .subheading {
@@ -154,8 +157,26 @@
   background: white;
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   border: 1px solid #e2e8f0;
+}
+
+.sortButton {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid #2d6a2d;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 /* Order Table */
@@ -336,6 +357,10 @@
     padding: 1rem;
   }
 
+  .orderTable {
+    min-width: 900px;
+  }
+
   .heading {
     font-size: 1.5rem;
   }
@@ -404,7 +429,23 @@
   transition: border-color 0.2s;
 }
 
+.filterInput {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  color: #334155;
+  font-size: 0.9rem;
+  background: white;
+  min-width: 220px;
+}
+
 .filterSelect:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.filterInput:focus {
   outline: none;
   border-color: #667eea;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
@@ -546,8 +587,6 @@
   color: #1e293b;
 }
 
-
-
 .customerInfo {
   display: flex;
   flex-direction: column;
@@ -563,6 +602,100 @@
 .customerEmail {
   font-size: 0.825rem;
   color: #64748b;
+}
+
+@media (max-width: 900px) {
+  .headerWithBack {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .createBtn,
+  .backButton {
+    width: 100%;
+    text-align: center;
+  }
+
+  .orderStats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .controls {
+    padding: 0.85rem;
+  }
+
+  .filterGroup {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .filterSelect {
+    width: 100%;
+  }
+
+  .filterInput {
+    width: 100%;
+    min-width: unset;
+  }
+
+  .orderTable {
+    min-width: 980px;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0.8rem 0.55rem 1rem;
+  }
+
+  .heading {
+    font-size: 1.25rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .subheading {
+    font-size: 0.85rem;
+  }
+
+  .tableCell {
+    padding: 0.75rem 0.65rem;
+    font-size: 0.85rem;
+  }
+
+  .actionsBox {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .viewBtn,
+  .deleteBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .orderStats {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    padding: 2rem;
+  }
+
+  .heading {
+    font-size: 2.5rem;
+  }
+
+  .tableCell {
+    padding: 1.25rem;
+    font-size: 0.95rem;
+  }
 }
 
 .modalLoading {
@@ -811,7 +944,9 @@
   white-space: nowrap;
 }
 
-.addItemBtn:hover { background: #5a67d8; }
+.addItemBtn:hover {
+  background: #5a67d8;
+}
 
 .itemsList {
   list-style: none;
@@ -839,7 +974,9 @@
   font-weight: 600;
 }
 
-.removeBtn:hover { text-decoration: underline; }
+.removeBtn:hover {
+  text-decoration: underline;
+}
 
 .submitBtn {
   background: #10b981;
@@ -852,9 +989,14 @@
   width: 100%;
 }
 
-.submitBtn:hover { background: #059669; }
+.submitBtn:hover {
+  background: #059669;
+}
 
-.submitBtn:disabled { opacity: 0.7; cursor: not-allowed; }
+.submitBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
 
 .customerInfo {
   display: flex;

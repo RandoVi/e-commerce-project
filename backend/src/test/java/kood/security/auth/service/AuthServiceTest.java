@@ -22,10 +22,12 @@ import kood.config.EncryptedFieldHelper;
 import kood.security.auth.repository.UserRepository;
 import kood.security.auth.dto.LoginResult;
 import kood.security.auth.dto.TokenPair;
+import kood.security.auth.dto.UserProfileDTO;
 import kood.security.auth.entity.UserInfo;
 import kood.security.encryption.EmailHashService;
 import kood.security.exceptions.AuthenticationException;
 import kood.security.util.enums.AuthType;
+import kood.security.util.enums.AdminTier;
 import kood.security.twoFactorAuth.service.TwoFactorService;
 import kood.security.oAuth.service.OAuthService;
 
@@ -588,6 +590,130 @@ class AuthServiceTest {
                         // This test documents the expected behavior when 2FA setup is pending
                         assertDoesNotThrow(
                                         () -> authService.authenticateUser(pendingUser.getEmail(), PLAIN_PASSWORD));
+                }
+        }
+
+        @Nested
+        @DisplayName("Profile Update Tests")
+        class ProfileUpdateTests {
+
+                @Test
+                @DisplayName("Should block OAuth user email change")
+                void updateUserProfile_OAuthEmailChange_Blocked() {
+                        UserInfo oauthUser = new UserInfo();
+                        oauthUser.setEmail("oauth@example.com");
+                        oauthUser.setAuthType(AuthType.OAUTH);
+
+                        UserProfileDTO updates = new UserProfileDTO(
+                                        "new-email@example.com",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        false);
+
+                        IllegalArgumentException exception = assertThrows(
+                                        IllegalArgumentException.class,
+                                        () -> authService.updateUserProfile(oauthUser, updates));
+
+                        assertEquals("OAuth users cannot change their email address", exception.getMessage());
+                        verify(userRepository, never()).save(any(UserInfo.class));
+                }
+
+                @Test
+                @DisplayName("Should allow password user email change")
+                void updateUserProfile_PasswordEmailChange_Allowed() {
+                        UserInfo passwordUser = new UserInfo();
+                        passwordUser.setEmail("password@example.com");
+                        passwordUser.setAuthType(AuthType.PASSWORD);
+
+                        UserProfileDTO updates = new UserProfileDTO(
+                                        "updated@example.com",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        false);
+
+                        authService.updateUserProfile(passwordUser, updates);
+
+                        assertEquals("updated@example.com", passwordUser.getEmail());
+                        verify(userRepository).save(passwordUser);
+                }
+
+                @Test
+                @DisplayName("Should block admin user email change")
+                void updateUserProfile_AdminEmailChange_Blocked() {
+                        UserInfo adminUser = new UserInfo();
+                        adminUser.setEmail("admin@example.com");
+                        adminUser.setAuthType(AuthType.PASSWORD);
+                        adminUser.setAdminTier(AdminTier.ADMIN);
+
+                        UserProfileDTO updates = new UserProfileDTO(
+                                        "new-admin@example.com",
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        null,
+                                        false);
+
+                        IllegalArgumentException exception = assertThrows(
+                                        IllegalArgumentException.class,
+                                        () -> authService.updateUserProfile(adminUser, updates));
+
+                        assertEquals("Admin users cannot change their own email address", exception.getMessage());
+                        verify(userRepository, never()).save(any(UserInfo.class));
                 }
         }
 }

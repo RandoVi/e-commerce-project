@@ -12,6 +12,8 @@ import kood.eshop.product.entity.ProductType;
 public class FetchProductDTO {
     private Long id;
     private String name;
+    private Integer quantity;
+    private String sku;
     private String brandName;
     private String categoryName;
     private List<String> productTypeNames;
@@ -30,6 +32,8 @@ public class FetchProductDTO {
     public FetchProductDTO(Product p) {
         this.id = p.getId();
         this.name = p.getName();
+        this.quantity = p.getQuantity();
+        this.sku = p.getSku();
         this.brandName = p.getProductBrand() != null ? p.getProductBrand().getName() : null;
         this.categoryName = p.getProductCategory() != null ? p.getProductCategory().getName() : null;
         this.productTypeNames = p.getProductTypes() != null
@@ -61,6 +65,22 @@ public class FetchProductDTO {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public Integer getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(Integer quantity) {
+        this.quantity = quantity;
+    }
+
+    public String getSku() {
+        return sku;
+    }
+
+    public void setSku(String sku) {
+        this.sku = sku;
     }
 
     public String getBrandName() {

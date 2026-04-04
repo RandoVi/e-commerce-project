@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import fetchProductDataById from "../../../../services/productService";
 import { useAddToCart } from "../../../../hooks/useAddToCart";
 import { FetchProductDTO } from "../../../../types/types";
@@ -12,12 +12,13 @@ import { ProductDetailSkeleton } from "../../../../components/SkeletonLoader/Ske
 import styles from "./ProductDetail.module.css";
 import { useContext } from "react";
 import { UserContext } from "../../../../components/MainLayoutStructure/UserContext";
+import ImageModal from "../../../../components/ImageModal/ImageModal";
+import ProductImage from "../../../../components/ProductImage/ProductImage";
+import { getPrimaryImageUrl } from "../../../../utilities/productImage";
 
 // Helper to get primary image or first image from the images array
 function getPrimaryImage(product: FetchProductDTO): string | null {
-  if (!product.images || product.images.length === 0) return null;
-  const primary = product.images.find(img => img.isPrimary);
-  return primary ? primary.imageUrl : product.images[0].imageUrl;
+  return getPrimaryImageUrl(product.images);
 }
 
 // Helper to render star rating
@@ -53,6 +54,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [showModal, setShowModal] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const { handleAddToCart, addingToCart, addedToCart, error: cartError } = useAddToCart() as any;
 
@@ -140,14 +142,20 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         <div className={styles.imageSection}>
           <div className={styles.mainImage}>
             {selectedImage ? (
-              <Image
-                src={selectedImage}
-                alt={product.name}
-                fill
-                sizes="(max-width: 768px) 100vw, 50vw"
-                className={styles.image}
-                priority
-              />
+              <button
+                onClick={() => setShowModal(true)}
+                aria-label="Open image"
+                className={styles.imageButton}
+              >
+                <ProductImage
+                  src={selectedImage}
+                  alt={product.name}
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className={styles.image}
+                  priority
+                />
+              </button>
             ) : (
               <div className={styles.noImage}>No Image Available</div>
             )}
@@ -162,7 +170,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
                   className={`${styles.thumbnail} ${selectedImage === img.imageUrl ? styles.thumbnailActive : ''}`}
                   onClick={() => setSelectedImage(img.imageUrl)}
                 >
-                  <Image
+                  <ProductImage
                     src={img.imageUrl}
                     alt={`${product.name} thumbnail`}
                     fill
@@ -181,13 +189,6 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
           )}
 
           <h1 className={styles.name}>{product.name}</h1>
-
-          {/* Share / social buttons (kept simple for tests and accessibility) */}
-          <div className={styles.shareButtons}>
-            <button aria-label="Share">Share</button>
-            <button aria-label="Facebook">Facebook</button>
-            <button aria-label="Twitter">Twitter</button>
-          </div>
 
           {product.rating !== undefined && (
             <div className={styles.rating}>
@@ -359,6 +360,9 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
       {/* Product Reviews */}
       <ReviewList productId={product.id} user={user} />
+      {showModal && selectedImage && (
+        <ImageModal src={selectedImage} alt={product.name} onClose={() => setShowModal(false)} width={1200} height={900} />
+      )}
     </div>
   );
 }

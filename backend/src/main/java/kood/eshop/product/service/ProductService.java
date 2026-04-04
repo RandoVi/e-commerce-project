@@ -2,6 +2,7 @@ package kood.eshop.product.service;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -22,6 +23,8 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.beans.factory.annotation.Value;
+
 import kood.eshop.product.dto.FetchProductDTO;
 import kood.eshop.product.dto.ProductDTO;
 import kood.eshop.product.dto.ProductSuggestionDTO;
@@ -34,6 +37,7 @@ import kood.eshop.product.repository.ProductBrandRepository;
 import kood.eshop.product.repository.ProductCategoryRepository;
 import kood.eshop.product.repository.ProductRepository;
 import kood.eshop.product.repository.ProductTypeRepository;
+import kood.eshop.product.search.ProductSearchEngine;
 import kood.exceptions.ValidationException;
 import kood.security.util.InputSanitizer;
 
@@ -51,6 +55,15 @@ public class ProductService {
 
     @Autowired
     private ProductTypeRepository productTypeRepository;
+
+    private final ProductSearchEngine productSearchEngine;
+
+    @Value("${app.search.engine:database}")
+    private String searchEngine;
+
+    public ProductService(ProductSearchEngine productSearchEngine) {
+        this.productSearchEngine = productSearchEngine;
+    }
 
     @Transactional
     @Cacheable(value = "products", key = "'all-products'", unless = "#result == null || #result.isEmpty()")
@@ -223,6 +236,7 @@ public class ProductService {
         }
         Product entity = dtoToEntity(productDTO);
         Product savedEntity = productRepository.save(Objects.requireNonNull(entity));
+        productSearchEngine.indexProductById(savedEntity.getId());
         return entityToDto(savedEntity);
     }
 
@@ -271,7 +285,7 @@ public class ProductService {
      * Internal cached method that returns all matching products as a list
      * Results are cached in Redis for efficiency
      */
-    @Cacheable(value = "product-search", key = "T(String).format('search:%s:%s:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #brandIds ?: '', #type ?: '', #typeIds ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
+    @Cacheable(value = "product-search", key = "T(String).format('search:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s', #search ?: '', #categoryId ?: '', #brand ?: '', #brandIds ?: '', #type ?: '', #typeIds ?: '', #minPrice ?: '', #maxPrice ?: '', #minWeight ?: '', #maxWeight ?: '', #minDimension ?: '', #maxDimension ?: '', #dimensionUnit ?: '', #inStock ?: '', #sort ?: '')", unless = "#result == null || #result.isEmpty()")
     @Transactional(readOnly = true)
     private List<FetchProductDTO> findProductsInternal(String search,
             Long categoryId,
@@ -292,8 +306,24 @@ public class ProductService {
         // Search using PostgreSQL with specifications
         Specification<Product> spec = null;
 
+        boolean useElasticForQuery = "elasticsearch".equalsIgnoreCase(searchEngine)
+                && search != null
+                && !search.isBlank();
+
+        List<Long> elasticOrderedIds = null;
+        if (useElasticForQuery) {
+            Optional<List<Long>> maybeElasticIds = productSearchEngine.searchProductIds(search);
+            if (maybeElasticIds.isPresent()) {
+                elasticOrderedIds = maybeElasticIds.get();
+                if (elasticOrderedIds.isEmpty()) {
+                    return List.of();
+                }
+                spec = ProductSpecifications.hasIdIn(elasticOrderedIds);
+            }
+        }
+
         // Search by name AND description for better results
-        if (search != null && !search.isBlank())
+        if ((elasticOrderedIds == null) && search != null && !search.isBlank())
             spec = ProductSpecifications.searchByKeyword(search);
 
         if (categoryId != null)
@@ -356,12 +386,15 @@ public class ProductService {
 
         // Parse sort parameter (format: "field,direction" e.g. "price,asc")
         Sort sorting = Sort.unsorted();
+        String sortField = "";
+        boolean sortDesc = false;
         if (sort != null && !sort.isBlank()) {
             String[] sortParts = sort.split(",");
             String field = sortParts[0];
             Sort.Direction direction = (sortParts.length > 1 && sortParts[1].equalsIgnoreCase("desc"))
                     ? Sort.Direction.DESC
                     : Sort.Direction.ASC;
+            sortDesc = direction == Sort.Direction.DESC;
 
             // Map frontend field names to entity field names
             switch (field) {
@@ -380,11 +413,32 @@ public class ProductService {
                 default:
                     field = "createdAt";
             }
+            sortField = field;
             sorting = Sort.by(direction, field);
         }
 
         // Fetch all matching results (without pagination at DB level)
         List<Product> allProducts = productRepository.findAll(spec, sorting);
+
+        // If relevance came from Elasticsearch and no explicit sort is set, keep ES
+        // rank
+        if (elasticOrderedIds != null && (sort == null || sort.isBlank())) {
+            Map<Long, Integer> ranking = new HashMap<>();
+            for (int i = 0; i < elasticOrderedIds.size(); i++) {
+                ranking.put(elasticOrderedIds.get(i), i);
+            }
+            allProducts = allProducts.stream()
+                    .sorted(Comparator.comparingInt(p -> ranking.getOrDefault(p.getId(), Integer.MAX_VALUE)))
+                    .toList();
+        }
+
+        // For explicit sort with ES query mode, apply deterministic in-memory sorting
+        // after
+        // filtering to avoid relevance leakage.
+        if (elasticOrderedIds != null && sort != null && !sort.isBlank()) {
+            Comparator<Product> comparator = buildProductComparator(sortField, sortDesc);
+            allProducts = allProducts.stream().sorted(comparator).toList();
+        }
 
         // Convert to DTOs for caching
         List<FetchProductDTO> result = allProducts.stream()
@@ -407,6 +461,7 @@ public class ProductService {
                     product.setName(productDetails.getName());
                     product.setCreatedAt(productDetails.getCreatedAt());
                     Product updated = Objects.requireNonNull(productRepository.save(product));
+                    productSearchEngine.indexProductById(updated.getId());
                     return entityToDto(updated);
                 })
                 .orElseThrow(() -> new RuntimeException("Product not found with id: " + id));
@@ -416,6 +471,31 @@ public class ProductService {
     @CacheEvict(value = { "products", "product" }, key = "#id", beforeInvocation = true)
     public void deleteProduct(Long id) {
         productRepository.deleteById(Objects.requireNonNull(id));
+        productSearchEngine.deleteProductById(id);
+    }
+
+    private Comparator<Product> buildProductComparator(String sortField, boolean desc) {
+        Comparator<Product> comparator;
+        switch (sortField) {
+            case "price":
+                comparator = Comparator.comparing(Product::getPrice,
+                        Comparator.nullsLast(Comparator.naturalOrder()));
+                break;
+            case "name":
+                comparator = Comparator.comparing(Product::getName,
+                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
+                break;
+            case "rating":
+                comparator = Comparator.comparing(Product::getRating,
+                        Comparator.nullsLast(Comparator.naturalOrder()));
+                break;
+            case "createdAt":
+            default:
+                comparator = Comparator.comparing(Product::getCreatedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder()));
+                break;
+        }
+        return desc ? comparator.reversed() : comparator;
     }
 
     /**

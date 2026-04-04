@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { FilterOption } from "../../../types/types";
 import styles from "./FilterSideBar.module.css";
 import RangeSliderFilter from "./RangeSliderFilter";
@@ -39,6 +39,24 @@ export default function FilterSidebar({ filters, appliedFilters, categories }: P
     min: (appliedFilters.minDimension as string) || "",
     max: (appliedFilters.maxDimension as string) || "",
   });
+
+  useEffect(() => {
+    setWeightRange({
+      min: (appliedFilters.minWeight as string) || "",
+      max: (appliedFilters.maxWeight as string) || "",
+    });
+  }, [appliedFilters.minWeight, appliedFilters.maxWeight]);
+
+  useEffect(() => {
+    setDimensionRange({
+      min: (appliedFilters.minDimension as string) || "",
+      max: (appliedFilters.maxDimension as string) || "",
+    });
+  }, [appliedFilters.minDimension, appliedFilters.maxDimension]);
+
+  useEffect(() => {
+    setDimensionUnit((appliedFilters.dimensionUnit as string) || "cm");
+  }, [appliedFilters.dimensionUnit]);
 
   // Track collapsed filter groups
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());

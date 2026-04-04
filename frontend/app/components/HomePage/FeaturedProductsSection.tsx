@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import styles from "./FeaturedProductsSection.module.css";
 import { FetchProductDTO } from "../../types/types";
 import { fetchProducts } from "../../services/productService";
 import { useAddToCart } from "../../hooks/useAddToCart";
+import ProductImage from "../ProductImage/ProductImage";
+import { getPrimaryImageUrl } from "../../utilities/productImage";
 
 export default function FeaturedProductsSection() {
     const [products, setProducts] = useState<FetchProductDTO[]>([]);
@@ -74,80 +75,84 @@ export default function FeaturedProductsSection() {
                 </div>
 
                 <div className={styles.productGrid}>
-                    {products.map((product) => (
-                        <div
-                            key={product.id}
-                            className={styles.productCard}
-                        >
-                            <Link
-                                href={`/shop/${product.id}`}
-                                className={styles.imageAndInfoWrapper}
+                    {products.map((product) => {
+                        const imageUrl = getPrimaryImageUrl(product.images);
+
+                        return (
+                            <div
+                                key={product.id}
+                                className={styles.productCard}
                             >
-                                <div className={styles.imageWrapper}>
-                                    {product.images && product.images[0] ? (
-                                        <Image
-                                            src={product.images[0].imageUrl}
-                                            alt={product.name}
-                                            fill
-                                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                                            className={styles.productImage}
-                                        />
-                                    ) : (
-                                        <div className={styles.noImage}>No Image</div>
-                                    )}
-                                    {product.inStock === false && (
-                                        <div className={styles.outOfStock}>Out of Stock</div>
-                                    )}
-                                </div>
-
-                                <div className={styles.productInfo}>
-                                    <div className={styles.categoryBrand}>
-                                        <span className={styles.brand}>{product.brandName}</span>
-                                    </div>
-
-                                    <h3 className={styles.productName}>{product.name}</h3>
-
-                                    <div className={styles.rating}>
-                                        {product.rating && (
-                                            <>
-                                                <span className={styles.stars}>
-                                                    {[...Array(5)].map((_, i) => (
-                                                        <span
-                                                            key={i}
-                                                            className={i < Math.round(product.rating || 0) ? styles.filledStar : styles.emptyStar}
-                                                        >
-                                                            ★
-                                                        </span>
-                                                    ))}
-                                                </span>
-                                                <span className={styles.reviewCount}>
-                                                    ({product.reviewCount || 0})
-                                                </span>
-                                            </>
+                                <Link
+                                    href={`/shop/${product.id}`}
+                                    className={styles.imageAndInfoWrapper}
+                                >
+                                    <div className={styles.imageWrapper}>
+                                        {imageUrl ? (
+                                            <ProductImage
+                                                src={imageUrl}
+                                                alt={product.name}
+                                                fill
+                                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                                                className={styles.productImage}
+                                            />
+                                        ) : (
+                                            <div className={styles.noImage}>No Image</div>
+                                        )}
+                                        {product.inStock === false && (
+                                            <div className={styles.outOfStock}>Out of Stock</div>
                                         )}
                                     </div>
 
-                                    <p className={styles.description}>
-                                        {product.description && product.description.length > 60
-                                            ? product.description.substring(0, 60) + "..."
-                                            : product.description}
-                                    </p>
+                                    <div className={styles.productInfo}>
+                                        <div className={styles.categoryBrand}>
+                                            <span className={styles.brand}>{product.brandName}</span>
+                                        </div>
 
-                                    <div className={styles.footer}>
-                                        <span className={styles.price}>${product.price.toFixed(2)}</span>
+                                        <h3 className={styles.productName}>{product.name}</h3>
+
+                                        <div className={styles.rating}>
+                                            {product.rating && (
+                                                <>
+                                                    <span className={styles.stars}>
+                                                        {[...Array(5)].map((_, i) => (
+                                                            <span
+                                                                key={i}
+                                                                className={i < Math.round(product.rating || 0) ? styles.filledStar : styles.emptyStar}
+                                                            >
+                                                                ★
+                                                            </span>
+                                                        ))}
+                                                    </span>
+                                                    <span className={styles.reviewCount}>
+                                                        ({product.reviewCount || 0})
+                                                    </span>
+                                                </>
+                                            )}
+                                        </div>
+
+                                        <p className={styles.description}>
+                                            {product.description && product.description.length > 60
+                                                ? product.description.substring(0, 60) + "..."
+                                                : product.description}
+                                        </p>
+
+                                        <div className={styles.footer}>
+                                            <span className={styles.price}>${product.price.toFixed(2)}</span>
+                                        </div>
                                     </div>
-                                </div>
-                            </Link>
+                                </Link>
 
-                            <button
-                                className={`${styles.addToCart} ${addedToCart === product.id ? styles.addedToCart : ''}`}
-                                onClick={(e) => handleAddToCart(e, product.id, 1)}
-                                disabled={addingToCart === product.id || product.inStock === false}
-                            >
-                                {addedToCart === product.id ? '✓ Added!' : addingToCart === product.id ? 'Adding...' : 'Add to Cart'}
-                            </button>
-                        </div>
-                    ))}
+                                <button
+                                    className={`${styles.addToCart} ${addedToCart === product.id ? styles.addedToCart : ''}`}
+                                    onClick={(e) => handleAddToCart(e, product.id, 1)}
+                                    disabled={addingToCart === product.id || product.inStock === false}
+                                >
+                                    {addedToCart === product.id ? '✓ Added!' : addingToCart === product.id ? 'Adding...' : 'Add to Cart'}
+                                </button>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
         </section>

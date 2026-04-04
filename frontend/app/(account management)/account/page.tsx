@@ -16,6 +16,7 @@ import { User, ShippingAddress, TwoFactorStatus } from "../../types/types";
 import TwoFactorSetupModal from "../../components/TwoFactorModals/TwoFactorSetupModal";
 import TwoFactorBackupCodesModal from "../../components/TwoFactorModals/TwoFactorBackupCodesModal";
 import { fetchWithRefresh } from "../../services/fetchWithRefresh";
+import { checkSession } from "../../services/sessionService";
 import { AccountPageSkeleton } from "../../components/SkeletonLoader/SkeletonLoader";
 import styles from "./account.module.css";
 import Link from "next/link";
@@ -44,12 +45,17 @@ export default function Account() {
   const [showPasswordModal, setShowPasswordModal] = useState<null | 'enable' | 'disable'>(null);
   const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
-   
+
   useEffect(() => {
     async function fetchData() {
       try {
+        const session = await checkSession();
+        const hasAdminRole = Boolean(session?.roles?.some(role => role === "ADMIN" || role === "SUPER_ADMIN"));
+        setIsAdminUser(hasAdminRole);
+
         const account = await getAccount();
         setUser(account);
         setEditUser(account);
@@ -103,22 +109,26 @@ export default function Account() {
   if (error) return <div style={{ color: "red" }}>{error}</div>;
   if (!user) return <div>No user data.</div>;
 
+  const isOAuthAccount = user.authType === "OAUTH";
+  const canEditEmail = !isOAuthAccount && !isAdminUser;
+
   return (
     <div className={styles.accountPage}>
       <div className={styles.accountSection}>
         <span className={styles.accountLabel}>Orders</span>
         <Link href="/account/orders" className={styles.accountButton}>View My Orders</Link>
       </div>
-      <div className={styles.accountHeader}>Account Management</div>
+      <h1 className={styles.accountHeader}>Account Management</h1>
 
       <div className={styles.accountSection}>
         <span className={styles.accountLabel}>Email</span>
         {error && editField.email && <div className={styles.accountError}>{error}</div>}
-        {editField.email ? (
+        {editField.email && canEditEmail ? (
           <>
             <input
               className={styles.accountInput}
               value={editUser?.email || ""}
+              aria-label="Email"
               onChange={e => setEditUser({ ...editUser!, email: e.target.value })}
             />
             <button className={styles.accountButton} onClick={() => handleFieldSave("email")}>Save</button>
@@ -133,8 +143,16 @@ export default function Account() {
                 <span className={styles.accountUnverified}>Not Verified</span>
               )}
             </span>
-            <button className={styles.accountButton} onClick={() => setEditField(prev => ({ ...prev, email: true }))}>Edit</button>
+            {canEditEmail && (
+              <button className={styles.accountButton} onClick={() => setEditField(prev => ({ ...prev, email: true }))}>Edit</button>
+            )}
           </>
+        )}
+        {isOAuthAccount && !editField.email && (
+          <span className={styles.accountValue}>Email is managed by your OAuth provider and cannot be changed here.</span>
+        )}
+        {isAdminUser && !editField.email && (
+          <span className={styles.accountValue}>Admin accounts cannot change their own email address.</span>
         )}
         {!user.emailVerified && !editField.email && (
           <button
@@ -168,7 +186,7 @@ export default function Account() {
         <span className={styles.accountLabel}>Name</span>
         {editField.name ? (
           <>
-            <input className={styles.accountInput} value={editUser?.name || ""} onChange={(e) => setEditUser({ ...editUser!, name: e.target.value })} />
+            <input className={styles.accountInput} value={editUser?.name || ""} aria-label="Name" onChange={(e) => setEditUser({ ...editUser!, name: e.target.value })} />
             <button className={styles.accountButton} onClick={() => handleFieldSave("name")}>Save</button>
             <button className={styles.accountButton} onClick={() => setEditField((prev) => ({ ...prev, name: false }))}>Cancel</button>
           </>
@@ -186,26 +204,26 @@ export default function Account() {
         {editField.shippingAddress ? (
           <>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="First Name" value={shippingEdit?.firstName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, firstName: e.target.value })} />
-              <input className={styles.accountInput} placeholder="Last Name" value={shippingEdit?.lastName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, lastName: e.target.value })} />
+              <input className={styles.accountInput} placeholder="First Name" aria-label="Shipping first name" value={shippingEdit?.firstName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, firstName: e.target.value })} />
+              <input className={styles.accountInput} placeholder="Last Name" aria-label="Shipping last name" value={shippingEdit?.lastName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, lastName: e.target.value })} />
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Street" value={shippingEdit?.street || ""} onChange={e => setShippingEdit({ ...shippingEdit!, street: e.target.value })} />
-              <input className={styles.accountInput} placeholder="House Number" value={shippingEdit?.houseNumber || ""} onChange={e => setShippingEdit({ ...shippingEdit!, houseNumber: e.target.value })} style={{ maxWidth: '120px' }} />
+              <input className={styles.accountInput} placeholder="Street" aria-label="Shipping street" value={shippingEdit?.street || ""} onChange={e => setShippingEdit({ ...shippingEdit!, street: e.target.value })} />
+              <input className={styles.accountInput} placeholder="House Number" aria-label="Shipping house number" value={shippingEdit?.houseNumber || ""} onChange={e => setShippingEdit({ ...shippingEdit!, houseNumber: e.target.value })} style={{ maxWidth: '120px' }} />
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Apartment/Unit" value={shippingEdit?.buildingUnit || ""} onChange={e => setShippingEdit({ ...shippingEdit!, buildingUnit: e.target.value })} />
+              <input className={styles.accountInput} placeholder="Apartment/Unit" aria-label="Shipping apartment or unit" value={shippingEdit?.buildingUnit || ""} onChange={e => setShippingEdit({ ...shippingEdit!, buildingUnit: e.target.value })} />
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="City/Municipality" value={shippingEdit?.municipality || ""} onChange={e => setShippingEdit({ ...shippingEdit!, municipality: e.target.value })} />
-              <input className={styles.accountInput} placeholder="County/State" value={shippingEdit?.county || ""} onChange={e => setShippingEdit({ ...shippingEdit!, county: e.target.value })} />
+              <input className={styles.accountInput} placeholder="City/Municipality" aria-label="Shipping city or municipality" value={shippingEdit?.municipality || ""} onChange={e => setShippingEdit({ ...shippingEdit!, municipality: e.target.value })} />
+              <input className={styles.accountInput} placeholder="County/State" aria-label="Shipping county or state" value={shippingEdit?.county || ""} onChange={e => setShippingEdit({ ...shippingEdit!, county: e.target.value })} />
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Postal Code" value={shippingEdit?.postalCode || ""} onChange={e => setShippingEdit({ ...shippingEdit!, postalCode: e.target.value })} />
-              <input className={styles.accountInput} placeholder="Country" value={shippingEdit?.country || ""} onChange={e => setShippingEdit({ ...shippingEdit!, country: e.target.value })} />
+              <input className={styles.accountInput} placeholder="Postal Code" aria-label="Shipping postal code" value={shippingEdit?.postalCode || ""} onChange={e => setShippingEdit({ ...shippingEdit!, postalCode: e.target.value })} />
+              <input className={styles.accountInput} placeholder="Country" aria-label="Shipping country" value={shippingEdit?.country || ""} onChange={e => setShippingEdit({ ...shippingEdit!, country: e.target.value })} />
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Phone" value={shippingEdit?.phone || ""} onChange={e => setShippingEdit({ ...shippingEdit!, phone: e.target.value })} />
+              <input className={styles.accountInput} placeholder="Phone" aria-label="Shipping phone" value={shippingEdit?.phone || ""} onChange={e => setShippingEdit({ ...shippingEdit!, phone: e.target.value })} />
             </div>
             <button className={styles.accountButton} onClick={() => handleShippingFieldSave('shippingAddress' as any)}>Save</button>
             <button className={styles.accountButton} onClick={() => { setEditField(prev => ({ ...prev, shippingAddress: false })); setShippingEdit(user.shippingAddress || null); }}>Cancel</button>
@@ -324,8 +342,8 @@ export default function Account() {
         {/* 2FA Disable Modal */}
         {showDisableModal && (
           <div className={styles.modalOverlay}>
-            <div className={styles.modal}>
-              <h2>Disable Two-Factor Authentication</h2>
+            <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="disable-2fa-title">
+              <h2 id="disable-2fa-title">Disable Two-Factor Authentication</h2>
               {disableError && <div className={styles.errorMessage}>{disableError}</div>}
               <form
                 onSubmit={async (e) => {
@@ -349,6 +367,7 @@ export default function Account() {
                   className={styles.accountInput}
                   type="password"
                   placeholder="Password"
+                  aria-label="Password"
                   value={twoFAPassword}
                   onChange={(e) => setTwoFAPassword(e.target.value)}
                   required
@@ -366,8 +385,8 @@ export default function Account() {
         {/* Password Modal for 2FA actions */}
         {showPasswordModal && (
           <div className={styles.modalOverlay}>
-            <div className={styles.smallModal}>
-              <h2 className={styles.modalTitle}>{showPasswordModal === 'enable' ? 'Enable' : 'Disable'} Two-Factor Authentication</h2>
+            <div className={styles.smallModal} role="dialog" aria-modal="true" aria-labelledby="password-2fa-title">
+              <h2 id="password-2fa-title" className={styles.modalTitle}>{showPasswordModal === 'enable' ? 'Enable' : 'Disable'} Two-Factor Authentication</h2>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -399,6 +418,7 @@ export default function Account() {
                   className={styles.accountInput}
                   type="password"
                   placeholder="Enter your password"
+                  aria-label="Enter your password"
                   value={passwordInput}
                   onChange={e => setPasswordInput(e.target.value)}
                   required

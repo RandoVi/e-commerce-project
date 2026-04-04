@@ -24,6 +24,12 @@ interface User {
 export default function AdminUsersPage() {
     const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [roleFilter, setRoleFilter] = useState('ALL');
+    const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DISABLED'>('ALL');
+    const [tierFilter, setTierFilter] = useState('ALL');
+    const [twoFAFilter, setTwoFAFilter] = useState<'ALL' | 'ENABLED' | 'PENDING' | 'DISABLED'>('ALL');
+    const [sortBy, setSortBy] = useState<'name_asc' | 'name_desc' | 'email_asc' | 'email_desc'>('name_asc');
     const [showPromoteModal, setShowPromoteModal] = useState(false);
     const [showDemoteModal, setShowDemoteModal] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -147,6 +153,34 @@ export default function AdminUsersPage() {
         );
     };
 
+    const availableRoles = Array.from(new Set(users.flatMap(user => user.roles))).sort();
+    const availableTiers = Array.from(new Set(users.map(user => user.adminTier).filter(Boolean))) as string[];
+
+    const displayedUsers = users
+        .filter(user => {
+            const name = `${user.firstName || ''} ${user.lastName || ''}`.trim().toLowerCase();
+            const email = (user.email || '').toLowerCase();
+            const query = searchTerm.trim().toLowerCase();
+            const matchesSearch = !query || name.includes(query) || email.includes(query);
+            const matchesRole = roleFilter === 'ALL' || user.roles.includes(roleFilter);
+            const matchesStatus =
+                statusFilter === 'ALL' ||
+                (statusFilter === 'ACTIVE' && user.enabled) ||
+                (statusFilter === 'DISABLED' && !user.enabled);
+            const matchesTier = tierFilter === 'ALL' || user.adminTier === tierFilter;
+            const matchesTwoFA = twoFAFilter === 'ALL' || (user.twoFactorStatus || 'DISABLED') === twoFAFilter;
+            return matchesSearch && matchesRole && matchesStatus && matchesTier && matchesTwoFA;
+        })
+        .sort((a, b) => {
+            const nameA = `${a.firstName || ''} ${a.lastName || ''}`.trim();
+            const nameB = `${b.firstName || ''} ${b.lastName || ''}`.trim();
+            if (sortBy === 'name_asc') return nameA.localeCompare(nameB);
+            if (sortBy === 'name_desc') return nameB.localeCompare(nameA);
+            if (sortBy === 'email_asc') return a.email.localeCompare(b.email);
+            if (sortBy === 'email_desc') return b.email.localeCompare(a.email);
+            return 0;
+        });
+
     if (loading) return <div className={styles.loading}>Loading...</div>;
 
     return (
@@ -178,6 +212,45 @@ export default function AdminUsersPage() {
                 </ul>
             </div>
 
+            <div className={styles.controls}>
+                <input
+                    className={styles.filterInput}
+                    type="text"
+                    placeholder="Search name or email"
+                    value={searchTerm}
+                    onChange={e => setSearchTerm(e.target.value)}
+                />
+                <select className={styles.filterSelect} value={roleFilter} onChange={e => setRoleFilter(e.target.value)}>
+                    <option value="ALL">All Roles</option>
+                    {availableRoles.map(role => (
+                        <option key={role} value={role}>{role}</option>
+                    ))}
+                </select>
+                <select className={styles.filterSelect} value={statusFilter} onChange={e => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'DISABLED')}>
+                    <option value="ALL">All Statuses</option>
+                    <option value="ACTIVE">Active</option>
+                    <option value="DISABLED">Disabled</option>
+                </select>
+                <select className={styles.filterSelect} value={tierFilter} onChange={e => setTierFilter(e.target.value)}>
+                    <option value="ALL">All Tiers</option>
+                    {availableTiers.map(tier => (
+                        <option key={tier} value={tier}>{tier.replace(/_/g, ' ')}</option>
+                    ))}
+                </select>
+                <select className={styles.filterSelect} value={twoFAFilter} onChange={e => setTwoFAFilter(e.target.value as 'ALL' | 'ENABLED' | 'PENDING' | 'DISABLED')}>
+                    <option value="ALL">All 2FA States</option>
+                    <option value="ENABLED">2FA Enabled</option>
+                    <option value="PENDING">2FA Pending</option>
+                    <option value="DISABLED">2FA Disabled</option>
+                </select>
+                <select className={styles.filterSelect} value={sortBy} onChange={e => setSortBy(e.target.value as 'name_asc' | 'name_desc' | 'email_asc' | 'email_desc')}>
+                    <option value="name_asc">Sort: Name A-Z</option>
+                    <option value="name_desc">Sort: Name Z-A</option>
+                    <option value="email_asc">Sort: Email A-Z</option>
+                    <option value="email_desc">Sort: Email Z-A</option>
+                </select>
+            </div>
+
             <div className={styles.tableWrapper}>
                 <table className={styles.userTable}>
                     <thead>
@@ -193,7 +266,11 @@ export default function AdminUsersPage() {
                         </tr>
                     </thead>
                     <tbody>
-                        {users.map(user => (
+                        {displayedUsers.length === 0 ? (
+                            <tr>
+                                <td className={styles.noResults} colSpan={8}>No users match the selected filters.</td>
+                            </tr>
+                        ) : displayedUsers.map(user => (
                             <tr key={user.id} className={styles.tableRow}>
                                 <td className={styles.tableCell}>{user.firstName} {user.lastName}</td>
                                 <td className={styles.tableCell}>{user.email}</td>

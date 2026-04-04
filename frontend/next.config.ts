@@ -29,6 +29,18 @@ const nextConfig: NextConfig = {
         pathname: '/api/files/**',
       },
       {
+        protocol: 'http',
+        hostname: 'backend',
+        port: '8080',
+        pathname: '/api/files/**',
+      },
+      {
+        protocol: 'http',
+        hostname: '127.0.0.1',
+        port: '8080',
+        pathname: '/api/files/**',
+      },
+      {
         protocol: 'https',
         hostname: 'localhost',
         port: '',

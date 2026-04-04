@@ -211,6 +211,7 @@ export interface ShippingAddress {
 export interface User {
   id: number;
   email: string;
+  authType?: "PASSWORD" | "OAUTH";
   name?: string;
   shippingAddress?: ShippingAddress;
   billingAddress?: ShippingAddress;

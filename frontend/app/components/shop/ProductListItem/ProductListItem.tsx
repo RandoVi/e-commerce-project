@@ -1,14 +1,13 @@
 
-import { FetchProductDTO, ProductImageDTO } from "../../../types/types";
+import { FetchProductDTO } from "../../../types/types";
 import Link from "next/link";
 import { useAddToCart } from "../../../hooks/useAddToCart";
-import Image from "next/image";
 import styles from "./ProductListItem.module.css";
+import ProductImage from "../../ProductImage/ProductImage";
+import { getPrimaryImageUrl } from "../../../utilities/productImage";
 
 function getPrimaryImage(product: FetchProductDTO): string | null {
-  if (!product.images || product.images.length === 0) return null;
-  const primary = product.images.find((img: ProductImageDTO) => img.isPrimary);
-  return primary ? primary.imageUrl : product.images[0].imageUrl;
+  return getPrimaryImageUrl(product.images);
 }
 
 import React from "react";
@@ -49,7 +48,7 @@ export default function ProductListItem({ product }: Props) {
     <Link href={`/shop/product/${product.id}`} className={styles.row} tabIndex={0}>
       <div className={styles.thumb}>
         {imageUrl ? (
-          <Image
+          <ProductImage
             src={imageUrl}
             alt={product.name}
             width={48}
@@ -72,7 +71,7 @@ export default function ProductListItem({ product }: Props) {
           {product.brandName && <span className={styles.brand}>{product.brandName}</span>}
           {product.categoryName && <span className={styles.category}>{product.categoryName}</span>}
           {product.productTypeNames && product.productTypeNames.length > 0 && (
-            <span className={styles.types}>{product.productTypeNames.slice(0,2).join(", ")}{product.productTypeNames.length > 2 && "..."}</span>
+            <span className={styles.types}>{product.productTypeNames.slice(0, 2).join(", ")}{product.productTypeNames.length > 2 && "..."}</span>
           )}
           {product.rating !== undefined && (
             <span className={styles.rating}>

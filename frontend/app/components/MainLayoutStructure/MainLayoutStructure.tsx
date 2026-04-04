@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Header from "../Header/Header";
+import HeaderResponsive from "../Header/HeaderResponsive";
 import Footer from "../Footer/Footer";
 import TwoFactorBackupCodesModal from "../TwoFactorModals/TwoFactorBackupCodesModal";
 import TwoFactorSetupModal from "../TwoFactorModals/TwoFactorSetupModal";
@@ -43,7 +44,7 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     checkSession();
-     
+
   }, [pathname]);
 
 
@@ -163,12 +164,18 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
   return (
     <UserContext.Provider value={user}>
       <div className={styles.mainLayoutContainer}>
+        <a href="#main-content" className={styles.skipLink}>Skip to main content</a>
         <Header
           user={user}
           loading={loading}
           handleLogout={handleLogout}
         />
-        <main className={styles.mainLayoutContent}>{children}</main>
+        <HeaderResponsive
+          user={user}
+          loading={loading}
+          onLogout={handleLogout}
+        />
+        <main id="main-content" tabIndex={-1} className={styles.mainLayoutContent}>{children}</main>
         {render2FASetupModal()}
         {render2FABackupCodesModal()}
         <Footer />

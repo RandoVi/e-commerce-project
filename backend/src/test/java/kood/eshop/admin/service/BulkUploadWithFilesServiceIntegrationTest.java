@@ -70,6 +70,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "TEST-HEAD-001",
               "categoryId": "%d",
               "brand": "TestBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": ["test1.jpg"]
             }
           ]
@@ -78,8 +82,8 @@ class BulkUploadWithFilesServiceIntegrationTest {
 
     // Sample CSV payload
     validCsvPayload = String.format("""
-        name,description,price,quantity,sku,category_id,brand,image_filenames
-        Test Keyboard,Test keyboard description,149.99,30,TEST-KBD-001,%d,TestBrand,test2.jpg
+    name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames
+    Test Keyboard,Test keyboard description,149.99,30,TEST-KBD-001,%d,TestBrand,440,140,40,850,test2.jpg
         """, testCategory.getId());
   }
 
@@ -229,6 +233,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "EXISTING-BRAND-001",
               "categoryId": "%d",
               "brand": "ExistingBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": []
             }
           ]
@@ -275,6 +283,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "MULTI-IMG-001",
               "categoryId": "%d",
               "brand": "TestBrand",
+              "lengthMm": "440",
+              "widthMm": "140",
+              "heightMm": "40",
+              "weightGrams": "850",
               "imageFilenames": ["img1.jpg", "img2.jpg", "img3.jpg"]
             }
           ]
@@ -327,6 +339,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "INVALID-CAT-001",
               "categoryId": "99999",
               "brand": "TestBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": []
             }
           ]
@@ -358,6 +374,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "INVALID-PRICE-001",
               "categoryId": "%d",
               "brand": "TestBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": []
             }
           ]
@@ -389,6 +409,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "VALID-001",
               "categoryId": "%d",
               "brand": "TestBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": []
             },
             {
@@ -399,6 +423,10 @@ class BulkUploadWithFilesServiceIntegrationTest {
               "sku": "INVALID-001",
               "categoryId": "%d",
               "brand": "TestBrand",
+              "lengthMm": "250",
+              "widthMm": "180",
+              "heightMm": "80",
+              "weightGrams": "420",
               "imageFilenames": []
             }
           ]

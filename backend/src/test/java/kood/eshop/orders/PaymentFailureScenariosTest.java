@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -31,7 +30,6 @@ import kood.eshop.product.repository.ProductRepository;
 import kood.security.auth.repository.UserRepository;
 import kood.eshop.payment.service.StripePaymentService;
 
-import java.util.Optional;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.context.ApplicationContext;
 

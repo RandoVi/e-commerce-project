@@ -72,6 +72,8 @@ class AdminProductControllerTest {
                                 "SKU-001",
                                 1L,
                                 "Electronics",
+                                2L,
+                                "Test Brand",
                                 List.of("https://example.com/image1.jpg"),
                                 true,
                                 now,
@@ -98,9 +100,14 @@ class AdminProductControllerTest {
                                 BigDecimal.valueOf(149.99),
                                 20,
                                 "SKU-001-UPDATED",
+                                "Test Brand",
                                 1L,
                                 List.of("https://example.com/image1.jpg"),
-                                true);
+                                true,
+                                100,
+                                50,
+                                30,
+                                2000);
         }
 
         // ==================== GET PRODUCTS ====================
@@ -322,6 +329,8 @@ class AdminProductControllerTest {
                                 "SKU-001-UPDATED",
                                 1L,
                                 "Electronics",
+                                2L,
+                                "Test Brand",
                                 testProduct.imageUrls(),
                                 true,
                                 now,
@@ -362,6 +371,8 @@ class AdminProductControllerTest {
                                 "SKU-001-UPDATED",
                                 1L,
                                 "Electronics",
+                                2L,
+                                "Test Brand",
                                 List.of("https://example.com/existing.jpg", "https://example.com/new-image.jpg"),
                                 true,
                                 now,
@@ -381,6 +392,10 @@ class AdminProductControllerTest {
                                 1L,
                                 "Test Brand",
                                 true,
+                                100,
+                                50,
+                                30,
+                                2000,
                                 existingUrls,
                                 newImages);
 
@@ -407,6 +422,8 @@ class AdminProductControllerTest {
                                 "SKU-001-UPDATED",
                                 1L,
                                 "Electronics",
+                                2L,
+                                "Test Brand",
                                 existingUrls,
                                 true,
                                 now,
@@ -426,6 +443,10 @@ class AdminProductControllerTest {
                                 1L,
                                 "Test Brand",
                                 true,
+                                100,
+                                50,
+                                30,
+                                2000,
                                 existingUrls,
                                 null);
 
@@ -453,6 +474,10 @@ class AdminProductControllerTest {
                                 1L,
                                 "Test Brand",
                                 true,
+                                null,
+                                null,
+                                null,
+                                null,
                                 null,
                                 null);
 

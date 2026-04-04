@@ -375,19 +375,7 @@ public class AdminDashboardService {
                 Product saved = productRepository.save(product);
 
                 if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
-                        List<ProductImage> images = request.imageUrls().stream()
-                                        .map(url -> {
-                                                ProductImage img = new ProductImage();
-                                                img.setImageUrl(url);
-                                                img.setProduct(saved);
-                                                img.setIsPrimary(false);
-                                                return img;
-                                        })
-                                        .collect(Collectors.toList());
-                        if (!images.isEmpty()) {
-                                images.get(0).setIsPrimary(true);
-                        }
-                        saved.setImages(images);
+                        replaceProductImages(saved, request.imageUrls());
                         productRepository.save(saved);
                 }
 
@@ -405,9 +393,86 @@ public class AdminDashboardService {
                 product.setDescription(request.description());
                 product.setPrice(request.price());
                 product.setQuantity(request.quantity());
+                product.setSku(request.sku());
+
+                if (request.lengthMm() != null || request.widthMm() != null || request.heightMm() != null) {
+                        Integer currentLength = product.getDimensions() != null ? product.getDimensions().getLengthMm()
+                                        : null;
+                        Integer currentWidth = product.getDimensions() != null ? product.getDimensions().getWidthMm()
+                                        : null;
+                        Integer currentHeight = product.getDimensions() != null ? product.getDimensions().getHeightMm()
+                                        : null;
+
+                        int resolvedLength = request.lengthMm() != null ? request.lengthMm()
+                                        : Objects.requireNonNull(currentLength,
+                                                        "Length is required when dimensions are missing");
+                        int resolvedWidth = request.widthMm() != null ? request.widthMm()
+                                        : Objects.requireNonNull(currentWidth,
+                                                        "Width is required when dimensions are missing");
+                        int resolvedHeight = request.heightMm() != null ? request.heightMm()
+                                        : Objects.requireNonNull(currentHeight,
+                                                        "Height is required when dimensions are missing");
+
+                        if (resolvedLength <= 0 || resolvedWidth <= 0 || resolvedHeight <= 0) {
+                                throw new IllegalArgumentException("All dimensions must be positive integers");
+                        }
+
+                        product.setDimensions(new Dimensions(resolvedLength, resolvedWidth, resolvedHeight));
+                }
+
+                if (request.weightGrams() != null) {
+                        if (request.weightGrams() <= 0) {
+                                throw new IllegalArgumentException("Weight must be a positive integer");
+                        }
+                        product.setWeight(new Weight(request.weightGrams()));
+                }
+
+                if (request.categoryId() != null) {
+                        product.setProductCategory(categoryRepository.findById(request.categoryId())
+                                        .orElseThrow(() -> new RuntimeException("Product category not found with id: "
+                                                        + request.categoryId())));
+                }
+
+                if (request.brand() != null && !request.brand().isBlank()) {
+                        ProductBrand brand = brandRepository.findByName(request.brand())
+                                        .orElseGet(() -> {
+                                                ProductBrand newBrand = new ProductBrand();
+                                                newBrand.setName(request.brand());
+                                                newBrand.setCreatedAt(Instant.now());
+                                                return brandRepository.save(newBrand);
+                                        });
+                        product.setProductBrand(brand);
+                }
+
+                if (request.imageUrls() != null) {
+                        replaceProductImages(product, request.imageUrls());
+                }
 
                 Product saved = productRepository.save(product);
                 return toAdminProductDTO(saved);
+        }
+
+        private void replaceProductImages(Product product, List<String> imageUrls) {
+                List<ProductImage> existingImages = product.getImages();
+                if (existingImages == null) {
+                        existingImages = new ArrayList<>();
+                        product.setImages(existingImages);
+                } else {
+                        existingImages.clear();
+                }
+
+                if (imageUrls == null || imageUrls.isEmpty()) {
+                        return;
+                }
+
+                for (int index = 0; index < imageUrls.size(); index++) {
+                        ProductImage image = new ProductImage();
+                        image.setImageUrl(imageUrls.get(index));
+                        image.setDisplayOrder(index);
+                        image.setIsPrimary(index == 0);
+                        image.setProduct(product);
+                        existingImages.add(image);
+                }
         }
 
         @Transactional
@@ -1068,9 +1133,9 @@ public class AdminDashboardService {
         }
 
         private AdminProductDTO toAdminProductDTO(Product product) {
-                List<String> imageUrls = product.getImages().stream()
+                List<String> imageUrls = product.getImages() != null ? product.getImages().stream()
                                 .map(img -> img.getImageUrl())
-                                .collect(Collectors.toList());
+                                .collect(Collectors.toList()) : List.of();
 
                 return new AdminProductDTO(
                                 product.getId(),
@@ -1078,9 +1143,11 @@ public class AdminDashboardService {
                                 product.getDescription(),
                                 product.getPrice(),
                                 product.getQuantity(),
-                                null,
+                                product.getSku(),
                                 product.getProductCategory() != null ? product.getProductCategory().getId() : null,
                                 product.getProductCategory() != null ? product.getProductCategory().getName() : null,
+                                product.getProductBrand() != null ? product.getProductBrand().getId() : null,
+                                product.getProductBrand() != null ? product.getProductBrand().getName() : null,
                                 imageUrls,
                                 true,
                                 product.getCreatedAt(),

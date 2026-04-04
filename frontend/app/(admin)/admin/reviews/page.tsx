@@ -8,6 +8,10 @@ import { getPendingReviews, approveReview, rejectReview, deleteReview, AdminRevi
 export default function AdminReviewsPage() {
     const [reviews, setReviews] = useState<AdminReview[]>([]);
     const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [ratingFilter, setRatingFilter] = useState<'ALL' | '5' | '4' | '3' | '2' | '1'>('ALL');
+    const [verifiedFilter, setVerifiedFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED'>('ALL');
+    const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'rating_desc' | 'rating_asc' | 'product_asc'>('newest');
 
     useEffect(() => {
         fetchReviews();
@@ -54,6 +58,29 @@ export default function AdminReviewsPage() {
         }
     };
 
+    const displayedReviews = reviews
+        .filter(review => {
+            const query = searchTerm.trim().toLowerCase();
+            const matchesSearch = !query
+                || review.productName.toLowerCase().includes(query)
+                || review.userName.toLowerCase().includes(query)
+                || review.comment.toLowerCase().includes(query);
+            const matchesRating = ratingFilter === 'ALL' || review.rating === Number(ratingFilter);
+            const matchesVerified =
+                verifiedFilter === 'ALL'
+                || (verifiedFilter === 'VERIFIED' && review.verifiedPurchase)
+                || (verifiedFilter === 'UNVERIFIED' && !review.verifiedPurchase);
+            return matchesSearch && matchesRating && matchesVerified;
+        })
+        .sort((a, b) => {
+            if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+            if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            if (sortBy === 'rating_desc') return b.rating - a.rating;
+            if (sortBy === 'rating_asc') return a.rating - b.rating;
+            if (sortBy === 'product_asc') return a.productName.localeCompare(b.productName);
+            return 0;
+        });
+
     if (loading) return <div className={styles.loading}>Loading...</div>;
 
     return (
@@ -62,11 +89,42 @@ export default function AdminReviewsPage() {
                 <h1 className={styles.heading}>Review Moderation</h1>
                 <Link href="/admin" className={styles.backButton}>← Back to Dashboard</Link>
             </div>
+            <div className={styles.controls}>
+                <input
+                    type="text"
+                    className={styles.filterInput}
+                    placeholder="Search product, user, or comment"
+                    value={searchTerm}
+                    onChange={e => setSearchTerm(e.target.value)}
+                />
+                <select className={styles.filterSelect} value={ratingFilter} onChange={e => setRatingFilter(e.target.value as 'ALL' | '5' | '4' | '3' | '2' | '1')}>
+                    <option value="ALL">All Ratings</option>
+                    <option value="5">5 Stars</option>
+                    <option value="4">4 Stars</option>
+                    <option value="3">3 Stars</option>
+                    <option value="2">2 Stars</option>
+                    <option value="1">1 Star</option>
+                </select>
+                <select className={styles.filterSelect} value={verifiedFilter} onChange={e => setVerifiedFilter(e.target.value as 'ALL' | 'VERIFIED' | 'UNVERIFIED')}>
+                    <option value="ALL">All Purchases</option>
+                    <option value="VERIFIED">Verified Purchase</option>
+                    <option value="UNVERIFIED">Unverified Purchase</option>
+                </select>
+                <select className={styles.filterSelect} value={sortBy} onChange={e => setSortBy(e.target.value as 'newest' | 'oldest' | 'rating_desc' | 'rating_asc' | 'product_asc')}>
+                    <option value="newest">Sort: Newest</option>
+                    <option value="oldest">Sort: Oldest</option>
+                    <option value="rating_desc">Rating High-Low</option>
+                    <option value="rating_asc">Rating Low-High</option>
+                    <option value="product_asc">Product A-Z</option>
+                </select>
+            </div>
             {reviews.length === 0 ? (
                 <p>No pending reviews to moderate.</p>
+            ) : displayedReviews.length === 0 ? (
+                <p className={styles.noResults}>No reviews match the selected filters.</p>
             ) : (
                 <div className={styles.reviewsGrid}>
-                    {reviews.map(review => (
+                    {displayedReviews.map(review => (
                         <div key={review.id} className={styles.reviewCard}>
                             <div className={styles.reviewHeader}>
                                 <span className={styles.productName}>{review.productName}</span>

@@ -12,7 +12,12 @@ public record UpdateProductRequest(
         BigDecimal price,
         int quantity,
         String sku,
+        String brand,
         Long categoryId,
         List<String> imageUrls,
-        boolean active) {
+        boolean active,
+        Integer lengthMm,
+        Integer widthMm,
+        Integer heightMm,
+        Integer weightGrams) {
 }

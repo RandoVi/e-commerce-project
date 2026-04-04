@@ -226,35 +226,49 @@ If you are not using nginx (the repo includes an nginx reverse-proxy for HTTPS a
 
 ## 📊 Performance & Load Testing
 
-- **Suite**: Scripts in `load-tests/` evaluate the platform up to **3000 VUs**.
-- **Results**: Evidence for **Transaction Throughput (RPS)** and response-time thresholds (p95) in `load-tests/results/`.
+- **Goal (P2)**: keep response time within **5s** and track **transaction throughput** under load.
+- **Suite (consolidated)**: `smoke-test.js`, `guest-checkout-e2e.js`, `rate-limiting-validation.js`, `threshold-breakpoint-test.js` (optional extreme: `ultimate-load-test.js`).
+- **Evidence folder**: `load-tests/results/`.
+- **How scenarios work**: see `load-tests/README.md` for scenario flow, metrics, and interpretation guidance.
 
-### Latest Run Analysis (2026-04-03)
+### Load-Test Evidence (2026-04-03)
 
-- **Smoke run evidence**:
-  - `load-tests/results/smoke_20260403_221508.json`
-  - `load-tests/results/smoke_20260403_221508.log`
-- **Rate-limiting evidence**:
-  - `load-tests/results/rate_limit_20260403_221713.log`
+- `load-tests/results/smoke_20260403_221508.json`
+- `load-tests/results/smoke_20260403_221508.log`
+- `load-tests/results/rate_limit_20260403_221713.json`
+- `load-tests/results/rate_limit_20260403_221713.log`
+- `load-tests/results/threshold_20260403_223540.json`
+- `load-tests/results/threshold_20260403_223540.log`
 
-Observed smoke metrics (`k6` summary export):
+### Response-Time & Throughput Summary
 
-- `http_reqs`: **30** total (**2.95 req/s**)
-- `http_req_duration` p95: **21.60ms**
-- `http_req_duration` average: **7.63ms**
-- `http_req_failed`: **30.00%**
+| Scenario                                              | p95 Response Time | Max Response Time | Request Throughput |                 Transaction Throughput | 5s Target Status                       |
+| ----------------------------------------------------- | ----------------: | ----------------: | -----------------: | -------------------------------------: | -------------------------------------- |
+| Smoke (`smoke-test.js`)                               |          21.60 ms |          48.11 ms |         2.95 req/s |                            0.98 iter/s | ✅ Pass (p95 < 5s)                     |
+| Rate-limit stress (`rate-limiting-validation.js`)     |           9.80 ms |        5149.41 ms |       333.22 req/s | 112.17 successful req/s (81.14 iter/s) | ⚠️ p95 pass, single-request max breach |
+| Threshold breakpoint (`threshold-breakpoint-test.js`) |         293.74 ms |        6389.29 ms |      1231.76 req/s |                          396.69 iter/s | ✅ Threshold reached and captured      |
 
-Interpretation:
+Source metrics are taken directly from k6 summary exports:
 
-- Baseline latency is low (p95 < 25ms) under smoke traffic.
-- Functional success is below target due to endpoint-level failures in the smoke scenario (`products list 200` check failures).
-- Rate-limiting validation reached high concurrency and produced progressive load logs; keep this run as behavioral evidence while adding a shortened profile for deterministic CI exports.
+- `http_req_duration` (`p(95)`, `max`)
+- `http_reqs.rate` (request throughput)
+- `successful_requests.rate` and `iterations.rate` (transaction throughput)
 
-Recommended next actions:
+### Performance Analysis
 
-- Stabilize failing smoke route checks before treating smoke as a release gate.
-- Add a CI-friendly short profile for `rate-limiting-validation.js` (short stages + guaranteed JSON export).
-- Re-run smoke and rate-limit tests after fixes and track deltas in this section.
+- **5s response-time objective** is met at service percentile level in both runs (`p95` well below 5000 ms).
+- Under stress, throughput scales to **333.22 req/s** total request rate, with **112.17 successful transactions/s** and **81.14 iterations/s**.
+- One outlier reached **5149.41 ms** in the rate-limit run, indicating tail-latency spikes at extreme load and/or contention windows.
+- In the threshold run, first captured breach occurred at **elapsed 13,504 ms** with **duration 6,389.12 ms**, **status 200**, **method GET**, endpoint **`/api/health`**.
+- At breach time, run-level throughput was **1231.76 req/s** with **396.69 iter/s**, and test status was **`BREAKPOINT REACHED (>= 5s)`**.
+- Smoke run exposes functional instability (`products list 200` check failures), so latency is good but correctness is not yet release-gate quality.
+- Rate-limit behavior is active and observable (high 429 volume), which protects backend capacity but impacts effective success rate.
+
+Recommended follow-up:
+
+1. Keep SLO gate as `p95 < 5000 ms` and add an additional tail guard (`p(99) < 5000 ms` or `max < 5000 ms`) for stricter control.
+2. Stabilize failing smoke checks first, then re-run both scenarios to produce clean baseline evidence.
+3. Publish trend snapshots per run date (p95, p99, throughput, fail rate) in this section for regression tracking.
 
 ## 🛡️ Security Hardening
 
@@ -270,6 +284,7 @@ For detailed information, see:
 - **[Super-Admin Setup](docs/SUPERADMIN.md)** — Temporary password retrieval on first startup
 - **[Role & Permission Matrix](docs/ROLE_PERMISSION_MATRIX.md)** — Least-privilege RBAC model and capability mapping
 - **[Entity Relationship Diagram](docs/assets/erd.png)** — Visual database schema
+- **[Load Testing Guide](load-tests/README.md)** — Consolidated scenarios, execution, metrics, and result interpretation
 
 ---
 

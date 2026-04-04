@@ -99,6 +99,11 @@ describe('BulkUploadPage', () => {
         if (csvTemplateLink) {
             expect(csvTemplateLink).toBeInTheDocument();
         }
+
+        expect(screen.getByText(/lengthMm/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/weightGrams/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/image_filenames/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/headphones1\.jpg/i, { selector: 'pre' })).toBeInTheDocument();
     });
 
     it('should allow downloading JSON template', async () => {
@@ -107,10 +112,18 @@ describe('BulkUploadPage', () => {
 
         render(<BulkUploadPage />);
 
+        const jsonOption = screen.getByRole('radio', { name: /json/i });
+        await userEvent.click(jsonOption);
+
         const jsonTemplateLink = screen.queryByText(/download.*JSON|JSON.*template/i);
         if (jsonTemplateLink) {
             expect(jsonTemplateLink).toBeInTheDocument();
         }
+
+        expect(screen.getByText(/lengthMm/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/weightGrams/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/imageFilenames/i, { selector: 'pre' })).toBeInTheDocument();
+        expect(screen.getByText(/headphones1\.jpg/i, { selector: 'pre' })).toBeInTheDocument();
     });
 
     it('should submit CSV file upload', async () => {
@@ -289,5 +302,67 @@ describe('BulkUploadPage', () => {
 
         const submitButton = screen.getByText(/upload|submit/i, { selector: 'button' }) as HTMLButtonElement;
         expect(submitButton).toBeInTheDocument();
+    });
+
+    it('should submit CSV with multiple image files to csv-with-files endpoint', async () => {
+        const mockFetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: jest.fn().mockResolvedValue({
+                successCount: 1,
+                failureCount: 0,
+                totalRows: 1,
+                results: []
+            })
+        });
+        (fetchModule.fetchWithRefresh as jest.Mock).mockImplementation(mockFetch);
+
+        render(<BulkUploadPage />);
+
+        const csvFile = new File(['name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames'], 'products.csv', { type: 'text/csv' });
+        const image1 = new File(['img1'], 'img1.jpg', { type: 'image/jpeg' });
+        const image2 = new File(['img2'], 'img2.jpg', { type: 'image/jpeg' });
+
+        const fileInputs = document.querySelectorAll('input[type="file"]') as NodeListOf<HTMLInputElement>;
+        expect(fileInputs.length).toBeGreaterThanOrEqual(2);
+
+        fireEvent.change(fileInputs[0], { target: { files: [csvFile] } });
+        fireEvent.change(fileInputs[1], { target: { files: [image1, image2] } });
+
+        fireEvent.click(screen.getByRole('button', { name: /upload products/i }));
+
+        await waitFor(() => {
+            expect(fetchModule.fetchWithRefresh).toHaveBeenCalled();
+        });
+
+        const [url, options] = (fetchModule.fetchWithRefresh as jest.Mock).mock.calls[0];
+        expect(url).toContain('/api/admin/products/bulk-upload-csv-with-files');
+        const body = options.body as FormData;
+        expect(body.get('csvFile')).toBe(csvFile);
+        expect(body.getAll('images')).toHaveLength(2);
+    });
+
+    it('should submit CSV without images to csv endpoint', async () => {
+        const mockFetch = jest.fn().mockResolvedValue({
+            ok: true,
+            json: jest.fn().mockResolvedValue({ successCount: 1, failureCount: 0, totalRows: 1, results: [] })
+        });
+        (fetchModule.fetchWithRefresh as jest.Mock).mockImplementation(mockFetch);
+
+        render(<BulkUploadPage />);
+
+        const csvFile = new File(['name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames'], 'products.csv', { type: 'text/csv' });
+        const fileInputs = document.querySelectorAll('input[type="file"]') as NodeListOf<HTMLInputElement>;
+        fireEvent.change(fileInputs[0], { target: { files: [csvFile] } });
+
+        fireEvent.click(screen.getByRole('button', { name: /upload products/i }));
+
+        await waitFor(() => {
+            expect(fetchModule.fetchWithRefresh).toHaveBeenCalled();
+        });
+
+        const [url, options] = (fetchModule.fetchWithRefresh as jest.Mock).mock.calls[0];
+        expect(url).toContain('/api/admin/products/bulk-upload-csv');
+        const body = options.body as FormData;
+        expect(body.get('file')).toBe(csvFile);
     });
 });

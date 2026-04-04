@@ -228,7 +228,7 @@ describe('ProductDetailPage', () => {
         (productService.fetchRelatedProducts as jest.Mock).mockResolvedValue(mockRelatedProducts);
 
         // Require the page module after mocks are configured.
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
+         
         ProductDetailPage = require('../app/(shop)/shop/product/[id]/page').default;
     });
 

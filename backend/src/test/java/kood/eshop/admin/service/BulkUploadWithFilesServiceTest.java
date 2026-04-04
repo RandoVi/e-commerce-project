@@ -51,6 +51,9 @@ class BulkUploadWithFilesServiceTest {
     @Mock
     private MultipartFile mockImageFile2;
 
+    @Mock
+    private MultipartFile mockImageFile3;
+
     @InjectMocks
     private BulkUploadWithFilesService bulkUploadWithFilesService;
 
@@ -73,6 +76,10 @@ class BulkUploadWithFilesServiceTest {
                       "sku": "WBH-001",
                       "categoryId": "1",
                       "brand": "AudioPro",
+                                            "lengthMm": "250",
+                                            "widthMm": "180",
+                                            "heightMm": "80",
+                                            "weightGrams": "420",
                       "imageFilenames": ["headphones1.jpg", "headphones2.jpg"]
                     },
                     {
@@ -83,7 +90,11 @@ class BulkUploadWithFilesServiceTest {
                       "sku": "KBD-RGB-001",
                       "categoryId": "1",
                       "brand": "GamerGear",
-                      "imageFilenames": ["keyboard.jpg"]
+                                            "lengthMm": "440",
+                                            "widthMm": "140",
+                                            "heightMm": "40",
+                                            "weightGrams": "850",
+                                            "imageFilenames": ["keyboard.jpg"]
                     }
                   ]
                 }
@@ -91,9 +102,9 @@ class BulkUploadWithFilesServiceTest {
 
         // Sample valid CSV payload
         validCsvPayload = """
-                name,description,price,quantity,sku,category_id,brand,image_filenames
-                Wireless Headphones,Premium wireless headphones,129.99,50,WBH-001,1,AudioPro,"headphones1.jpg,headphones2.jpg"
-                Mechanical Keyboard,Gaming keyboard with RGB,149.99,75,KBD-RGB-001,1,GamerGear,keyboard.jpg
+                                name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames
+                                Wireless Headphones,Premium wireless headphones,129.99,50,WBH-001,1,AudioPro,250,180,80,420,"headphones1.jpg,headphones2.jpg"
+                                Mechanical Keyboard,Gaming keyboard with RGB,149.99,75,KBD-RGB-001,1,GamerGear,440,140,40,850,keyboard.jpg
                 """;
     }
 
@@ -103,17 +114,21 @@ class BulkUploadWithFilesServiceTest {
     @DisplayName("Successfully upload JSON products with image files")
     void testBulkUploadJsonWithFiles_Success() throws IOException {
         // Arrange
-        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
 
         when(mockImageFile1.isEmpty()).thenReturn(false);
         when(mockImageFile1.getOriginalFilename()).thenReturn("headphones1.jpg");
         when(mockImageFile2.isEmpty()).thenReturn(false);
         when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
 
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/headphones1_123_abc.jpg");
         when(fileUploadService.uploadFile(mockImageFile2))
                 .thenReturn("http://localhost:8080/api/files/headphones2_124_def.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_ghi.jpg");
 
         when(productRepository.saveAll(anyList())).thenAnswer(invocation -> {
             List<Product> products = invocation.getArgument(0);
@@ -131,7 +146,7 @@ class BulkUploadWithFilesServiceTest {
         assertEquals(0, result.getFailureCount());
         assertEquals(2, result.getResults().size());
 
-        verify(fileUploadService, times(2)).uploadFile(any(MultipartFile.class));
+        verify(fileUploadService, times(3)).uploadFile(any(MultipartFile.class));
         verify(productRepository, times(1)).saveAll(anyList());
     }
 
@@ -191,7 +206,7 @@ class BulkUploadWithFilesServiceTest {
     @DisplayName("Successfully upload CSV products with image files")
     void testBulkUploadCsvWithFiles_Success() throws IOException {
         // Arrange
-        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
         MultipartFile csvFile = mock(MultipartFile.class);
 
         when(csvFile.getBytes()).thenReturn(validCsvPayload.getBytes());
@@ -199,11 +214,15 @@ class BulkUploadWithFilesServiceTest {
         when(mockImageFile1.getOriginalFilename()).thenReturn("headphones1.jpg");
         when(mockImageFile2.isEmpty()).thenReturn(false);
         when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
 
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/headphones1_123_abc.jpg");
         when(fileUploadService.uploadFile(mockImageFile2))
                 .thenReturn("http://localhost:8080/api/files/headphones2_124_def.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_ghi.jpg");
 
         when(productRepository.saveAll(anyList())).thenAnswer(invocation -> {
             List<Product> products = invocation.getArgument(0);
@@ -272,17 +291,21 @@ class BulkUploadWithFilesServiceTest {
     @DisplayName("Map filenames to uploaded URLs correctly")
     void testImageFilenameMapping() throws IOException {
         // Arrange
-        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
 
         when(mockImageFile1.isEmpty()).thenReturn(false);
-        when(mockImageFile1.getOriginalFilename()).thenReturn("image1.jpg");
+        when(mockImageFile1.getOriginalFilename()).thenReturn("headphones1.jpg");
         when(mockImageFile2.isEmpty()).thenReturn(false);
-        when(mockImageFile2.getOriginalFilename()).thenReturn("image2.jpg");
+        when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
 
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/image1_123_abc.jpg");
         when(fileUploadService.uploadFile(mockImageFile2))
                 .thenReturn("http://localhost:8080/api/files/image2_124_def.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_ghi.jpg");
 
         when(productRepository.saveAll(anyList())).thenAnswer(invocation -> {
             List<Product> products = invocation.getArgument(0);
@@ -303,12 +326,20 @@ class BulkUploadWithFilesServiceTest {
     @DisplayName("Handle case-insensitive filename matching")
     void testCaseInsensitiveFilenameMat() throws IOException {
         // Arrange - File with different case
-        List<MultipartFile> imageFiles = List.of(mockImageFile1);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
 
         when(mockImageFile1.isEmpty()).thenReturn(false);
         when(mockImageFile1.getOriginalFilename()).thenReturn("HEADPHONES1.JPG");
+        when(mockImageFile2.isEmpty()).thenReturn(false);
+        when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/headphones1_123_abc.jpg");
+        when(fileUploadService.uploadFile(mockImageFile2))
+                .thenReturn("http://localhost:8080/api/files/headphones2_124_def.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_ghi.jpg");
 
         when(productRepository.saveAll(anyList())).thenAnswer(invocation -> {
             List<Product> products = invocation.getArgument(0);
@@ -341,18 +372,30 @@ class BulkUploadWithFilesServiceTest {
                       "sku": "WBH-001",
                       "categoryId": "1",
                       "brand": "AudioPro",
+                                            "lengthMm": "250",
+                                            "widthMm": "180",
+                                            "heightMm": "80",
+                                            "weightGrams": "420",
                       "imageFilenames": ["headphones1.jpg"]
                     }
                   ]
                 }
                 """;
 
-        List<MultipartFile> imageFiles = List.of(mockImageFile1);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
 
         when(mockImageFile1.isEmpty()).thenReturn(false);
         when(mockImageFile1.getOriginalFilename()).thenReturn("headphones1.jpg");
+        when(mockImageFile2.isEmpty()).thenReturn(false);
+        when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/headphones1_123_abc.jpg");
+        when(fileUploadService.uploadFile(mockImageFile2))
+                .thenReturn("http://localhost:8080/api/files/headphones2_124_abc.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_abc.jpg");
 
         // Brand doesn't exist
         when(brandRepository.findByName("AudioPro")).thenReturn(Optional.empty());
@@ -392,6 +435,10 @@ class BulkUploadWithFilesServiceTest {
                       "sku": "WBH-001",
                       "categoryId": "1",
                       "brand": "AudioPro",
+                                            "lengthMm": "250",
+                                            "widthMm": "180",
+                                            "heightMm": "80",
+                                            "weightGrams": "420",
                       "imageFilenames": ["headphones1.jpg"]
                     }
                   ]
@@ -431,12 +478,20 @@ class BulkUploadWithFilesServiceTest {
     @DisplayName("Report successes and failures separately")
     void testPartialSuccess() throws IOException {
         // Arrange - Valid set of files
-        List<MultipartFile> imageFiles = List.of(mockImageFile1);
+        List<MultipartFile> imageFiles = List.of(mockImageFile1, mockImageFile2, mockImageFile3);
 
         when(mockImageFile1.isEmpty()).thenReturn(false);
         when(mockImageFile1.getOriginalFilename()).thenReturn("headphones1.jpg");
+        when(mockImageFile2.isEmpty()).thenReturn(false);
+        when(mockImageFile2.getOriginalFilename()).thenReturn("headphones2.jpg");
+        when(mockImageFile3.isEmpty()).thenReturn(false);
+        when(mockImageFile3.getOriginalFilename()).thenReturn("keyboard.jpg");
         when(fileUploadService.uploadFile(mockImageFile1))
                 .thenReturn("http://localhost:8080/api/files/headphones1_123_abc.jpg");
+        when(fileUploadService.uploadFile(mockImageFile2))
+                .thenReturn("http://localhost:8080/api/files/headphones2_124_def.jpg");
+        when(fileUploadService.uploadFile(mockImageFile3))
+                .thenReturn("http://localhost:8080/api/files/keyboard_125_ghi.jpg");
 
         when(productRepository.saveAll(anyList())).thenAnswer(invocation -> {
             List<Product> products = invocation.getArgument(0);

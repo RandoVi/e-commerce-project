@@ -5,10 +5,48 @@ import { fetchWithRefresh } from '../../../../services/fetchWithRefresh';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+const CSV_TEMPLATE = `name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames
+Wireless Headphones,Premium wireless headphones,129.99,50,WBH-001,1,AudioPro,250,180,80,420,"headphones1.jpg,headphones2.jpg"
+Mechanical Keyboard,Gaming keyboard,149.99,75,KBD-001,1,GamerGear,440,140,40,850,keyboard.jpg`;
+
+const JSON_TEMPLATE = `{
+    "products": [
+        {
+            "name": "Wireless Headphones",
+            "description": "Premium wireless headphones",
+            "price": 129.99,
+            "quantity": 50,
+            "sku": "WBH-001",
+            "categoryId": 1,
+            "brand": "AudioPro",
+            "lengthMm": 250,
+            "widthMm": 180,
+            "heightMm": 80,
+            "weightGrams": 420,
+            "imageFilenames": ["headphones1.jpg", "headphones2.jpg"]
+        },
+        {
+            "name": "Mechanical Keyboard",
+            "description": "Gaming keyboard",
+            "price": 149.99,
+            "quantity": 75,
+            "sku": "KBD-001",
+            "categoryId": 1,
+            "brand": "GamerGear",
+            "lengthMm": 440,
+            "widthMm": 140,
+            "heightMm": 40,
+            "weightGrams": 850,
+            "imageFilenames": ["keyboard.jpg"]
+        }
+    ]
+}`;
+
 export default function BulkUploadPage() {
     const router = useRouter();
     const [uploadType, setUploadType] = useState<'csv' | 'json'>('csv');
     const [file, setFile] = useState<File | null>(null);
+    const [imageFiles, setImageFiles] = useState<File[] | null>(null);
     const [jsonData, setJsonData] = useState('');
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
@@ -34,6 +72,25 @@ export default function BulkUploadPage() {
             }
             setFile(selectedFile);
             setMessage('');
+        }
+    };
+
+    const handleImageFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = e.target.files ? Array.from(e.target.files) : null;
+        if (files && files.length > 0) {
+            // Basic client-side validation for image types
+            const allowed = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+            for (const f of files) {
+                if (!allowed.includes(f.type)) {
+                    setMessage('Only image files (jpg, png, gif, webp) are allowed');
+                    setMessageType('error');
+                    return;
+                }
+            }
+            setImageFiles(files);
+            setMessage('');
+        } else {
+            setImageFiles(null);
         }
     };
 
@@ -72,6 +129,34 @@ export default function BulkUploadPage() {
         if (!file) return;
 
         try {
+            // If image files were selected, send multipart to csv-with-files endpoint
+            if (imageFiles && imageFiles.length > 0) {
+                const formData = new FormData();
+                formData.append('csvFile', file);
+                imageFiles.forEach(f => formData.append('images', f));
+
+                const res = await fetchWithRefresh(`/api/admin/products/bulk-upload-csv-with-files`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (res.ok) {
+                    const result = await res.json();
+                    setMessage(`Success! ${result.successCount} products created, ${result.failureCount || 0} failed`);
+                    setMessageType('success');
+                    setFile(null);
+                    setImageFiles(null);
+                    setTimeout(() => router.push('/admin/products'), 2000);
+                    return;
+                } else {
+                    const error = await res.text();
+                    setMessage(`Upload failed: ${error}`);
+                    setMessageType('error');
+                    return;
+                }
+            }
+
+            // No images - fall back to existing CSV endpoint
             const formData = new FormData();
             formData.append('file', file);
 
@@ -104,6 +189,34 @@ export default function BulkUploadPage() {
         try {
             const jsonPayload = JSON.parse(jsonData);
 
+            // If images are attached, send multipart to json-with-files endpoint
+            if (imageFiles && imageFiles.length > 0) {
+                const formData = new FormData();
+                formData.append('products', JSON.stringify(jsonPayload));
+                imageFiles.forEach(f => formData.append('images', f));
+
+                const res = await fetchWithRefresh(`/api/admin/products/bulk-upload-json-with-files`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (res.ok) {
+                    const result = await res.json();
+                    setMessage(`Success! ${result.successCount} products created, ${result.failureCount || 0} failed`);
+                    setMessageType('success');
+                    setJsonData('');
+                    setImageFiles(null);
+                    setTimeout(() => router.push('/admin/products'), 2000);
+                    return;
+                } else {
+                    const error = await res.text();
+                    setMessage(`Upload failed: ${error}`);
+                    setMessageType('error');
+                    return;
+                }
+            }
+
+            // No images - existing JSON endpoint
             const res = await fetchWithRefresh(`/api/admin/products/bulk-upload-json`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -156,6 +269,7 @@ export default function BulkUploadPage() {
                                         setUploadType('csv');
                                         setFile(null);
                                         setJsonData('');
+                                        setImageFiles(null);
                                         setMessage('');
                                     }}
                                 />
@@ -170,6 +284,7 @@ export default function BulkUploadPage() {
                                         setUploadType('json');
                                         setFile(null);
                                         setJsonData('');
+                                        setImageFiles(null);
                                         setMessage('');
                                     }}
                                 />
@@ -183,16 +298,13 @@ export default function BulkUploadPage() {
                         <div className={bulkUploadStyles.formGroup}>
                             <h2 style={{ marginTop: 0 }}>CSV File Upload</h2>
                             <p className={bulkUploadStyles.description}>
-                                Upload a CSV file to bulk create products. Required columns: name, description, price, quantity, sku, category_id
+                                Upload a CSV file to bulk create products. Required columns: name, description, price, quantity, sku, category_id, brand, lengthMm, widthMm, heightMm, weightGrams, image_filenames. Use the exact uploaded image filenames so the backend can persist the resolved image URLs.
                             </p>
 
                             <div className={bulkUploadStyles.csvTemplate}>
                                 <h3>CSV Template</h3>
                                 <pre className={bulkUploadStyles.templateCode}>
-                                    {`name,description,price,quantity,sku,category_id
-Product 1,Description for product 1,29.99,100,SKU001,1
-Product 2,Description for product 2,39.99,50,SKU002,2
-Product 3,Description for product 3,49.99,75,SKU003,3`}
+                                    {CSV_TEMPLATE}
                                 </pre>
                                 <button
                                     type="button"
@@ -215,6 +327,20 @@ Product 3,Description for product 3,49.99,75,SKU003,3`}
                                     <p className={bulkUploadStyles.selectedFile}>Selected: {file.name}</p>
                                 )}
                             </div>
+
+                            <div style={{ marginTop: '1rem' }}>
+                                <label className={bulkUploadStyles.label}>Attach Image Files (optional)</label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={handleImageFilesChange}
+                                    className={bulkUploadStyles.input}
+                                />
+                                {imageFiles && imageFiles.length > 0 && (
+                                    <p className={bulkUploadStyles.selectedFile}>{imageFiles.length} images selected</p>
+                                )}
+                            </div>
                         </div>
                     )}
 
@@ -223,35 +349,13 @@ Product 3,Description for product 3,49.99,75,SKU003,3`}
                         <div className={bulkUploadStyles.formGroup}>
                             <h2 style={{ marginTop: 0 }}>JSON Bulk Upload</h2>
                             <p className={bulkUploadStyles.description}>
-                                Paste or upload JSON data to bulk create products. Supports image URLs and additional fields.
+                                Paste or upload JSON data to bulk create products. Include lengthMm, widthMm, heightMm, and weightGrams for each product. When attaching image files, use imageFilenames with the exact uploaded filenames so the backend can persist the resolved image URLs. If you are uploading JSON without image files, use imageUrls instead.
                             </p>
 
                             <div className={bulkUploadStyles.jsonTemplate}>
                                 <h3>JSON Format</h3>
                                 <pre className={bulkUploadStyles.templateCode}>
-                                    {`{
-  "products": [
-    {
-      "name": "Product 1",
-      "description": "Description",
-      "price": 29.99,
-      "quantity": 100,
-      "sku": "SKU001",
-      "categoryId": 1,
-      "brand": "Brand A",
-      "imageUrls": ["http://example.com/image1.jpg"]
-    },
-    {
-      "name": "Product 2",
-      "description": "Description 2",
-      "price": 39.99,
-      "quantity": 50,
-      "sku": "SKU002",
-      "categoryId": 2,
-      "brand": "Brand B"
-    }
-  ]
-}`}
+                                    {JSON_TEMPLATE}
                                 </pre>
                                 <button
                                     type="button"
@@ -287,6 +391,20 @@ Product 3,Description for product 3,49.99,75,SKU003,3`}
                                     }}
                                     className={bulkUploadStyles.input}
                                 />
+
+                                <div style={{ marginTop: '1rem' }}>
+                                    <label className={bulkUploadStyles.label}>Attach Image Files (optional)</label>
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        onChange={handleImageFilesChange}
+                                        className={bulkUploadStyles.input}
+                                    />
+                                    {imageFiles && imageFiles.length > 0 && (
+                                        <p className={bulkUploadStyles.selectedFile}>{imageFiles.length} images selected</p>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
@@ -314,10 +432,7 @@ Product 3,Description for product 3,49.99,75,SKU003,3`}
 }
 
 function downloadCsvTemplate() {
-    const csv = `name,description,price,quantity,sku,category_id
-Product 1,Description for product 1,29.99,100,SKU001,1
-Product 2,Description for product 2,39.99,50,SKU002,2
-Product 3,Description for product 3,49.99,75,SKU003,3`;
+    const csv = CSV_TEMPLATE;
 
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
@@ -329,31 +444,7 @@ Product 3,Description for product 3,49.99,75,SKU003,3`;
 }
 
 function downloadJsonTemplate() {
-    const json = {
-        products: [
-            {
-                name: "Product 1",
-                description: "Description for product 1",
-                price: 29.99,
-                quantity: 100,
-                sku: "SKU001",
-                categoryId: 1,
-                brand: "Brand A",
-                imageUrls: ["http://example.com/image1.jpg"]
-            },
-            {
-                name: "Product 2",
-                description: "Description for product 2",
-                price: 39.99,
-                quantity: 50,
-                sku: "SKU002",
-                categoryId: 2,
-                brand: "Brand B"
-            }
-        ]
-    };
-
-    const blob = new Blob([JSON.stringify(json, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON_TEMPLATE], { type: 'application/json' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

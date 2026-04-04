@@ -59,22 +59,14 @@ ARG RECAPTCHA_SECRET_KEY
 ENV GOOGLE_REDIRECT_URI=$GOOGLE_REDIRECT_URI
 ENV RECAPTCHA_SECRET_KEY=$RECAPTCHA_SECRET_KEY
 
-# Create non-root user for security
-RUN addgroup -g 1001 -S appgroup && \
-    adduser -u 1001 -S appuser -G appgroup
-
 # Copy the built jar
 COPY --from=build /app/target/*.jar app.jar
 
 # Create uploads directory with proper permissions BEFORE switching user
-RUN mkdir -p /app/uploads && \
-    chown -R appuser:appgroup /app/uploads && \
-    chmod 755 /app/uploads
+RUN mkdir -p /app/uploads /app/backend && \
+    chmod 755 /app/uploads /app/backend
 
-# Set ownership of app directory
-RUN chown -R appuser:appgroup /app
-
-USER appuser
+USER root
 
 # Expose port
 EXPOSE 8080

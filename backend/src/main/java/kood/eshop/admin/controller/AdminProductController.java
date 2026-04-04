@@ -70,9 +70,8 @@ public class AdminProductController {
 			@RequestParam int heightMm,
 			@RequestParam int weightGrams,
 			@RequestParam(required = false) List<MultipartFile> images) {
+		List<String> imageUrls = new ArrayList<>();
 		try {
-			List<String> imageUrls = new ArrayList<>();
-
 			// Upload images if provided
 			if (images != null && !images.isEmpty()) {
 				imageUrls = fileUploadService.uploadFiles(images);
@@ -86,6 +85,11 @@ public class AdminProductController {
 			AdminProductDTO product = adminService.createProduct(request);
 			return ResponseEntity.ok(product);
 		} catch (Exception e) {
+			try {
+				fileUploadService.deleteFiles(imageUrls);
+			} catch (Exception cleanupException) {
+				// Best-effort rollback. Preserve the original error response.
+			}
 			return ResponseEntity.badRequest().body("Product creation failed: " + e.getMessage());
 		}
 	}
@@ -113,8 +117,13 @@ public class AdminProductController {
 			@RequestParam(required = false) Long categoryId,
 			@RequestParam(required = false) String brand,
 			@RequestParam(required = false) boolean active,
+			@RequestParam(required = false) Integer lengthMm,
+			@RequestParam(required = false) Integer widthMm,
+			@RequestParam(required = false) Integer heightMm,
+			@RequestParam(required = false) Integer weightGrams,
 			@RequestParam(required = false) List<String> existingImageUrls,
 			@RequestParam(required = false) List<MultipartFile> newImages) {
+		List<String> uploadedNewImageUrls = new ArrayList<>();
 		try {
 			List<String> allImageUrls = new ArrayList<>();
 
@@ -125,17 +134,23 @@ public class AdminProductController {
 
 			// Upload new images if provided
 			if (newImages != null && !newImages.isEmpty()) {
-				List<String> newImageUrls = fileUploadService.uploadFiles(newImages);
-				allImageUrls.addAll(newImageUrls);
+				uploadedNewImageUrls = fileUploadService.uploadFiles(newImages);
+				allImageUrls.addAll(uploadedNewImageUrls);
 			}
 
 			// Create update request with all image URLs
 			UpdateProductRequest request = new UpdateProductRequest(
-					name, description, price, quantity, sku, categoryId, allImageUrls, active);
+					name, description, price, quantity, sku, brand, categoryId, allImageUrls, active,
+					lengthMm, widthMm, heightMm, weightGrams);
 
 			AdminProductDTO product = adminService.updateProduct(id, request);
 			return ResponseEntity.ok(product);
 		} catch (Exception e) {
+			try {
+				fileUploadService.deleteFiles(uploadedNewImageUrls);
+			} catch (Exception cleanupException) {
+				// Best-effort rollback. Preserve the original error response.
+			}
 			return ResponseEntity.badRequest().body("Product update failed: " + e.getMessage());
 		}
 	}

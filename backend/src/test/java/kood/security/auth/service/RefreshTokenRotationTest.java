@@ -57,6 +57,7 @@ class RefreshTokenRotationTest {
 
     private static final String TEST_EMAIL = "test@example.com";
     private static final String VALID_REFRESH_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0QGV4YW1wbGUuY29tIiwiaWF0IjoxNjA0NDc0MDAwLCJleHAiOjE2MDcwNjYwMDAsInR5cGUiOiJyZWZyZXNoIn0.test_signature";
+    private static final String VALID_REFRESH_TOKEN_HASH = "test-refresh-token-hash";
 
     private UserInfo testUser;
     private RefreshToken storedRefreshToken;
@@ -76,6 +77,7 @@ class RefreshTokenRotationTest {
         storedRefreshToken = new RefreshToken(testUser, VALID_REFRESH_TOKEN, now, expiry);
         storedRefreshToken.setId(1L);
         storedRefreshToken.setRevoked(false);
+        storedRefreshToken.setTokenHash(VALID_REFRESH_TOKEN_HASH);
     }
 
     // ========== Single-Use Token Validation Tests ==========
@@ -121,10 +123,10 @@ class RefreshTokenRotationTest {
             assertTrue(storedRefreshToken.isRevoked(),
                     "Revoked token should remain revoked and be rejected");
 
-            when(refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN))
+            when(refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH))
                     .thenReturn(Optional.of(storedRefreshToken));
 
-            Optional<RefreshToken> foundToken = refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN);
+            Optional<RefreshToken> foundToken = refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH);
             assertTrue(foundToken.isPresent());
             assertTrue(foundToken.get().isRevoked());
         }
@@ -147,10 +149,10 @@ class RefreshTokenRotationTest {
         void refreshToken_NotInDatabase() {
             setupTestUser();
 
-            when(refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN))
+            when(refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH))
                     .thenReturn(Optional.empty());
 
-            Optional<RefreshToken> foundToken = refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN);
+            Optional<RefreshToken> foundToken = refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH);
             assertTrue(foundToken.isEmpty(), "Token not found in database should be rejected");
         }
     }
@@ -251,12 +253,12 @@ class RefreshTokenRotationTest {
             setupTestUser();
             setupStoredRefreshToken();
 
-            when(refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN))
+            when(refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH))
                     .thenReturn(Optional.of(storedRefreshToken));
 
             // This test validates the constraint at the repository level
             // Verify token exists initially
-            assertTrue(refreshTokenRepository.findByToken(VALID_REFRESH_TOKEN).isPresent());
+            assertTrue(refreshTokenRepository.findByTokenHash(VALID_REFRESH_TOKEN_HASH).isPresent());
             assertFalse(storedRefreshToken.isRevoked(), "Token should not be revoked initially");
 
             // Simulate token being revoked after use

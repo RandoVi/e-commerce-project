@@ -487,6 +487,10 @@ public class OrderService {
                 logger.info("Stock reservation released for failed order: {}", order.getOrderNumber());
 
                 Order savedOrder = orderRepository.save(order);
+                if (savedOrder == null) {
+                    savedOrder = order;
+                }
+                final Order persistedOrder = savedOrder;
 
                 // Publish failure event after status is persisted
                 // This ensures the email notification reflects the FAILED status stored in the
@@ -497,16 +501,16 @@ public class OrderService {
                             @Override
                             public void afterCommit() {
                                 OrderEvent failEvent = OrderEvent.failed(
-                                        savedOrder.getId(), savedOrder.getOrderNumber(), customerEmail);
+                                        persistedOrder.getId(), persistedOrder.getOrderNumber(), customerEmail);
                                 producer.publishStatusChange(failEvent);
                                 logger.info("Published FAILED event for order: {} with email notification",
-                                        savedOrder.getOrderNumber());
+                                        persistedOrder.getOrderNumber());
                             }
                         });
                     } catch (IllegalStateException e) {
                         // No active transaction (unit tests), publish immediately
                         OrderEvent failEvent = OrderEvent.failed(
-                                savedOrder.getId(), savedOrder.getOrderNumber(), customerEmail);
+                                persistedOrder.getId(), persistedOrder.getOrderNumber(), customerEmail);
                         producer.publishStatusChange(failEvent);
                     }
                 });

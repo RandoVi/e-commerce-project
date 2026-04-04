@@ -44,13 +44,19 @@ echo -e "${GREEN}✓ k6 is installed ($(k6 version))${NC}"
 mkdir -p "$OUTPUT_DIR"
 echo -e "\n${YELLOW}Results will be saved to: $OUTPUT_DIR${NC}"
 
-# Test scenarios
+# Consolidated test scenarios
 declare -a SCENARIOS=(
     "smoke-test"
+    "guest-checkout-e2e"
+    "rate-limiting-validation"
+    "threshold-breakpoint-test"
 )
 
 declare -a SCENARIO_NAMES=(
     "🚦 Smoke Test"
+    "👤 Guest Checkout E2E"
+    "🛡️  Rate Limiting Validation"
+    "📈 5s Breakpoint Threshold"
 )
 
 # Optionally include the ultimate load test (heavy) by setting RUN_ULTIMATE=1
@@ -80,9 +86,11 @@ for i in "${!SCENARIOS[@]}"; do
         FAILED_TESTS=$((FAILED_TESTS + 1))
         continue
     fi
+
+    OUTPUT_FILE="${OUTPUT_DIR}/${SCENARIO}_${TIMESTAMP}.json"
     
     RUN_LOG=$(mktemp)
-    if BASE_URL="$BACKEND_URL" k6 run "$TEST_FILE" 2>&1 | tee "$RUN_LOG"; then
+    if BASE_URL="$BACKEND_URL" k6 run --summary-export "$OUTPUT_FILE" "$TEST_FILE" 2>&1 | tee "$RUN_LOG"; then
         echo -e "${GREEN}✓ Test passed: $SCENARIO_NAME${NC}"
         PASSED_TESTS=$((PASSED_TESTS + 1))
         
@@ -93,15 +101,10 @@ for i in "${!SCENARIOS[@]}"; do
             echo "  Throughput: $(jq '.metrics.http_reqs.values.rate' "$OUTPUT_FILE" 2>/dev/null || echo 'N/A') req/s"
             echo "  Success Rate: $(jq '.metrics.http_req_failed.values.passes' "$OUTPUT_FILE" 2>/dev/null || echo 'N/A')"
         fi
-        elif [ "$SCENARIO" = "stress-test-extreme-capacity" ] \
-            && grep -q "thresholds on metrics" "$RUN_LOG" \
-            && ! grep -Eq "SyntaxError|script exception|GoError" "$RUN_LOG"; then
-        echo -e "${GREEN}✓ Capacity limit reached as expected: $SCENARIO_NAME${NC}"
-        echo -e "${YELLOW}  Threshold crossed indicates host limit was found (target behavior).${NC}"
-        PASSED_TESTS=$((PASSED_TESTS + 1))
     else
         echo -e "${RED}✗ Test failed: $SCENARIO_NAME${NC}"
         FAILED_TESTS=$((FAILED_TESTS + 1))
+        rm -f "$OUTPUT_FILE"
     fi
 
     rm -f "$RUN_LOG"
@@ -129,11 +132,14 @@ echo -e "\n${YELLOW}Test results saved to: $OUTPUT_DIR${NC}"
 if command -v jq &> /dev/null; then
     echo -e "\n${YELLOW}Aggregating results...${NC}"
     
-    # Combine all JSON results
-    COMBINED_FILE="${OUTPUT_DIR}/combined_${TIMESTAMP}.json"
-    jq -s 'add' "${OUTPUT_DIR}"/*_${TIMESTAMP}.json > "$COMBINED_FILE" 2>/dev/null || true
-    
-    echo -e "${GREEN}✓ Combined metrics: $COMBINED_FILE${NC}"
+    SUMMARY_FILES=("${OUTPUT_DIR}"/*_"${TIMESTAMP}".json)
+    if [ -f "${SUMMARY_FILES[0]}" ]; then
+        COMBINED_FILE="${OUTPUT_DIR}/combined_${TIMESTAMP}.json"
+        jq -s '.' "${SUMMARY_FILES[@]}" > "$COMBINED_FILE"
+        echo -e "${GREEN}✓ Combined metrics: $COMBINED_FILE${NC}"
+    else
+        echo -e "${YELLOW}No scenario summary files found to combine.${NC}"
+    fi
 fi
 
 echo -e "\n${GREEN}Load testing complete!${NC}\n"

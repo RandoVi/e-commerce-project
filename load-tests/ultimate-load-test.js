@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
-import { Trend, Rate } from 'k6/metrics';
+import { Rate } from 'k6/metrics';
 import exec from 'k6/execution';
 
 // Custom metrics to track breakpoint
@@ -8,6 +8,7 @@ const breakpointReached = new Rate('breakpoint_5s_crossed');
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const AUTH_ENABLED = __ENV.APP_AUTH_ENABLED !== 'false';
+let breachLogged = false;
 
 // Global options for extreme ramp up
 export const options = {
@@ -44,6 +45,7 @@ export default function () {
                 recaptchaToken: "mock-token",
                 recaptchaVersion: "v3"
             }), { headers: { 'Content-Type': 'application/json' } });
+            checkAndAbort(regRes, 'POST', '/api/auth/register');
             
             check(regRes, { 'registration 200': (r) => r.status === 200 });
 
@@ -52,6 +54,7 @@ export default function () {
                 email: email,
                 password: password
             }), { headers: { 'Content-Type': 'application/json' } });
+            checkAndAbort(loginRes, 'POST', '/api/auth/login');
             
             if (loginRes.status === 200) {
                 const cookies = loginRes.cookies['access_token'];
@@ -72,15 +75,18 @@ export default function () {
     group('Product Discovery', () => {
         // Search & Listing
         let res = http.get(`${BASE_URL}/api/products?page=${Math.floor(Math.random() * 5)}&size=20`);
+        checkAndAbort(res, 'GET', '/api/products');
         check(res, { 'list 200': (r) => r.status === 200 });
         
         // Random Product detail
         const prodId = Math.floor(Math.random() * 100) + 1;
         res = http.get(`${BASE_URL}/api/products/${prodId}`);
+        checkAndAbort(res, 'GET', '/api/products/{id}');
         check(res, { 'detail 200': (r) => r.status === 200 });
 
         // Recommendations
         res = http.get(`${BASE_URL}/api/recommendations/trending`);
+        checkAndAbort(res, 'GET', '/api/recommendations/trending');
         check(res, { 'trending 200': (r) => r.status === 200 });
 
         sleep(Math.random() * 0.5 + 0.1);
@@ -92,6 +98,7 @@ export default function () {
             productId: Math.floor(Math.random() * 10) + 1,
             quantity: 1
         }), { headers: headers });
+        checkAndAbort(res, 'POST', '/api/cart/items');
         check(res, { 'cart add non-500': (r) => r.status < 500 });
 
         // Checkout initiation
@@ -99,6 +106,7 @@ export default function () {
             items: [{ productId: 1, quantity: 1 }],
             shippingAddressId: 1
         }), { headers: headers });
+        checkAndAbort(res, 'POST', '/api/orders/checkout');
         check(res, { 'checkout non-500': (r) => r.status < 500 });
 
         sleep(0.2);
@@ -106,7 +114,8 @@ export default function () {
 
     if (userToken && AUTH_ENABLED) {
         group('Session Cleanup', () => {
-            http.post(`${BASE_URL}/api/auth/logout`, null, { headers: headers });
+            const logoutRes = http.post(`${BASE_URL}/api/auth/logout`, null, { headers: headers });
+            checkAndAbort(logoutRes, 'POST', '/api/auth/logout');
         });
     }
 
@@ -115,14 +124,21 @@ export default function () {
 }
 
     // Helper: check response timings and abort the whole test if a request exceeds 5000ms
-    function checkAndAbort(r) {
+    function checkAndAbort(r, method, endpoint) {
         try {
             if (r && r.timings && r.timings.duration) {
                 const d = r.timings.duration;
                 breakpointReached.add(d > 5000);
                 if (d > 5000) {
+                    const elapsedMs = exec.instance.currentTestRunDuration;
+                    if (!breachLogged) {
+                        breachLogged = true;
+                        console.error(
+                            `[BREAKPOINT_CROSSED] duration_ms=${d.toFixed(2)} status=${r.status} method=${method} endpoint=${endpoint} vu=${exec.vu.idInTest} iter=${exec.vu.iterationInInstance} elapsed_ms=${elapsedMs}`
+                        );
+                    }
                     // Abort the whole test run with a clear message
-                    exec.test.abort(`Abort: request duration ${d}ms exceeded 5000ms breakpoint`);
+                    exec.test.abort(`Abort: request duration ${d.toFixed(2)}ms exceeded 5000ms breakpoint (status=${r.status}, method=${method}, endpoint=${endpoint}, elapsedMs=${elapsedMs})`);
                 }
             }
         } catch (e) {
@@ -132,8 +148,12 @@ export default function () {
 
 export function handleSummary(data) {
     const p95 = data.metrics.http_req_duration.values['p(95)'];
+    const maxDuration = data.metrics.http_req_duration.values.max;
     const rps = data.metrics.http_reqs.values.rate;
     const failRate = data.metrics.http_req_failed.values.rate;
+    const breakpointMetric = data.metrics.breakpoint_5s_crossed;
+    const breakpointRate = breakpointMetric && breakpointMetric.values ? breakpointMetric.values.rate : 0;
+    const crossed = maxDuration > 5000 || breakpointRate > 0;
     
     let summary = '\n';
     summary += '╔══════════════════════════════════════════════════════════════╗\n';
@@ -141,10 +161,11 @@ export function handleSummary(data) {
     summary += '╚══════════════════════════════════════════════════════════════╝\n\n';
     summary += `> BREAKPOINT TARGET: 5000ms (5s)\n`;
     summary += `> CURRENT p(95): ${p95.toFixed(2)} ms\n`;
+    summary += `> MAX REQUEST DURATION: ${maxDuration.toFixed(2)} ms\n`;
     summary += `> THROUGHPUT: ${rps.toFixed(2)} req/s\n`;
     summary += `> FAILURE RATE: ${(failRate * 100).toFixed(2)}%\n\n`;
     
-    if (p95 > 5000) {
+    if (crossed) {
         summary += '!!! ALERT: 5s BREAKPOINT CROSSED !!!\n';
     } else {
         summary += 'INFO: System remained within 5s performance envelope.\n';

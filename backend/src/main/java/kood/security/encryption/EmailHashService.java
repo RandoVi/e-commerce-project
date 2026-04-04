@@ -58,4 +58,13 @@ public class EmailHashService {
         String input = providerName + ":" + normalized + hashSecret;
         return DigestUtils.sha256Hex(input);
     }
+
+    public String generateTokenHash(String plainToken) {
+        if (plainToken == null || plainToken.trim().isEmpty()) {
+            return null;
+        }
+
+        String input = plainToken.trim() + hashSecret;
+        return DigestUtils.sha256Hex(input);
+    }
 }

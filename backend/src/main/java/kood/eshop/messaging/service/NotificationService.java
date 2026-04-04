@@ -7,9 +7,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import kood.eshop.messaging.dto.OrderEvent;
 import kood.eshop.orders.entity.Order;
+import kood.eshop.orders.entity.OrderStatus;
 import kood.eshop.orders.repository.OrderRepository;
 import java.util.HashMap;
 import java.util.ArrayList;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 
 @Service
 public class NotificationService {
@@ -284,10 +290,51 @@ public class NotificationService {
             billingAddress.put("phone", "");
         }
         variables.put("billingAddress", billingAddress);
-        variables.put("estimatedDelivery", "");
+        variables.put("estimatedDelivery", getEstimatedDelivery(order));
         variables.put("customerNotes", safe(order.getCustomerNotes()));
 
         return variables;
+    }
+
+    /**
+     * Calculate estimated delivery date based on order status
+     * Only returns a value for paid orders
+     */
+    private String getEstimatedDelivery(Order order) {
+        // Only show for paid orders
+        if (order.getPaidAt() == null && order.getStatus() != OrderStatus.PAID) {
+            return "";
+        }
+
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            return "";
+        }
+
+        if (order.getStatus() == OrderStatus.DELIVERED && order.getDeliveredAt() != null) {
+            return formatDeliveryDate(order.getDeliveredAt(), "Delivered on ");
+        }
+
+        if (order.getStatus() == OrderStatus.SHIPPED && order.getShippedAt() != null) {
+            Instant estimate = order.getShippedAt().plus(4, ChronoUnit.DAYS);
+            return formatDeliveryDate(estimate, "Estimated delivery: ");
+        }
+
+        // For paid orders not yet shipped, estimate 7 days from order creation
+        if (order.getPaidAt() != null || order.getStatus() == OrderStatus.PAID) {
+            Instant estimate = order.getCreatedAt().plus(7, ChronoUnit.DAYS);
+            return formatDeliveryDate(estimate, "Estimated delivery: ");
+        }
+
+        return "";
+    }
+
+    /**
+     * Format an Instant to a readable date string
+     */
+    private String formatDeliveryDate(Instant instant, String prefix) {
+        ZonedDateTime zdt = instant.atZone(ZoneId.systemDefault());
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
+        return prefix + formatter.format(zdt);
     }
 
     // Helper to avoid nulls

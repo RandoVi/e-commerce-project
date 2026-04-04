@@ -24,10 +24,10 @@
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
- .confirmation-title {
-   font-size: 2.5rem;
-   color: #333;
-   margin-bottom: 0.5rem;
+.confirmation-title {
+  font-size: 2.5rem;
+  color: #333;
+  margin-bottom: 0.5rem;
 }
 
 .order-number {
@@ -43,6 +43,13 @@
   margin-bottom: 3rem;
 }
 
+.estimated-delivery {
+  margin-top: -2rem;
+  margin-bottom: 2rem;
+  font-weight: 600;
+  color: #2d6a2d;
+}
+
 .order-details {
   background: white;
   border: 1px solid #e0e0e0;
@@ -52,11 +59,11 @@
   text-align: left;
 }
 
- .order-section-title {
-   font-size: 1.5rem;
-   margin-bottom: 1.5rem;
-   padding-bottom: 1rem;
-   border-bottom: 1px solid #f0f0f0;
+.order-section-title {
+  font-size: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .items-list {
@@ -81,14 +88,14 @@
   margin-bottom: 2rem;
 }
 
- .shipping-info-title {
-   font-size: 1.125rem;
-   margin-bottom: 0.5rem;
+.shipping-info-title {
+  font-size: 1.125rem;
+  margin-bottom: 0.5rem;
 }
 
- .shipping-info-text {
-   color: #666;
-   line-height: 1.6;
+.shipping-info-text {
+  color: #666;
+  line-height: 1.6;
 }
 
 .action-buttons {
@@ -97,7 +104,8 @@
   gap: 1rem;
 }
 
-.btn-primary, .btn-secondary {
+.btn-primary,
+.btn-secondary {
   padding: 0.875rem 2rem;
   border-radius: 8px;
   font-weight: 600;

@@ -15,16 +15,22 @@ import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Set;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.StandardOpenOption;
 
 /**
  * Initializes the first super admin account on application startup if none
- * exists
+ * exists.
+ * <p>
+ * The temporary credentials file is treated as the source of truth for whether
+ * the bootstrap flow has already run. If the file already exists, startup will
+ * not create a new super admin account.
  * Uses environment variables: ADMIN_EMAIL and ADMIN_INITIAL_TEMP_PASSWORD
  */
 @Component
@@ -42,6 +48,9 @@ public class SuperAdminInitializer implements CommandLineRunner {
     @Value("${app.admin.create-default:true}")
     private boolean createDefaultAdmin;
 
+    @Value("${app.admin.temp-file-path:backend/superadmin_temp.txt}")
+    private String tempCredentialsFilePath;
+
     public SuperAdminInitializer(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
@@ -53,9 +62,21 @@ public class SuperAdminInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        Path credentialsFile = getSuperAdminTempFilePath();
+
+        if (Files.exists(credentialsFile)) {
+            ensureTemporaryCredentialsFileReadable(credentialsFile);
+            logger.info("Super admin credentials file already exists at {}. Skipping initialization.",
+                    credentialsFile);
+            return;
+        }
+
         // Check if super admin already exists
-        boolean superAdminExists = userRepository.findAll().stream()
-                .anyMatch(user -> user.isSuperAdmin());
+        UserInfo existingSuperAdmin = userRepository.findAll().stream()
+                .filter(UserInfo::isSuperAdmin)
+                .findFirst()
+                .orElse(null);
+        boolean superAdminExists = existingSuperAdmin != null;
 
         logger.info("Checking for SUPER_ADMIN users...");
         logger.info("Super admin exists: {}", superAdminExists);
@@ -64,6 +85,7 @@ public class SuperAdminInitializer implements CommandLineRunner {
         logger.debug("Existing users count: {}", userRepository.count());
 
         if (superAdminExists) {
+            ensurePendingSuperAdminCredentialsFile();
             System.out.println("[SuperAdminInitializer] Super admin already exists. Skipping initialization.");
             return;
         }
@@ -81,7 +103,16 @@ public class SuperAdminInitializer implements CommandLineRunner {
             if (existingUser.isAdmin() && !existingUser.isSuperAdmin()) {
                 logger.info("Promoting initial admin user from ADMIN to SUPER_ADMIN");
                 existingUser.setAdminTier(AdminTier.SUPER_ADMIN);
+                existingUser.setRequiresAdminSetup(true);
+
+                String promotedTempPassword = generateTemporaryPassword();
+                LocalDateTime promotedTempExpiry = LocalDateTime.now().plusHours(48);
+                existingUser.setTempPassword(passwordEncoder.encode(promotedTempPassword));
+                existingUser.setTempPasswordExpiresAt(promotedTempExpiry);
+                existingUser.setPromotedAt(LocalDateTime.now());
+
                 userRepository.save(existingUser);
+                writeTemporaryCredentialsFile(existingUser.getEmail(), promotedTempPassword, promotedTempExpiry);
                 logger.info("Promotion complete. User is now SUPER_ADMIN");
                 return;
             }
@@ -90,6 +121,7 @@ public class SuperAdminInitializer implements CommandLineRunner {
             // check)
             if (existingUser.isSuperAdmin()) {
                 logger.info("User is already SUPER_ADMIN");
+                ensurePendingSuperAdminCredentialsFile();
                 return;
             }
         }
@@ -116,8 +148,7 @@ public class SuperAdminInitializer implements CommandLineRunner {
         superAdmin.setEmailVerified(true);
         superAdmin.setRequiresAdminSetup(true); // Still requires password + 2FA setup
         // Generate and set email hash for O(1) lookup
-        String emailHash = emailHashService.generateEmailHash(initialAdminEmail);
-        superAdmin.setEmailHash(emailHash);
+        superAdmin.setEmailHash(adminEmailHash);
 
         String tempPassword = generateTemporaryPassword();
         superAdmin.setTempPassword(passwordEncoder.encode(tempPassword));
@@ -126,42 +157,141 @@ public class SuperAdminInitializer implements CommandLineRunner {
 
         userRepository.save(superAdmin);
 
-        // Persist the temporary password to a local file with restrictive permissions
-        try {
-            Path out = Path.of("superadmin_temp.txt");
-            String content = "Email: " + initialAdminEmail + "\nTemporary Password: " + tempPassword + "\nExpires At: "
-                    + superAdmin.getTempPasswordExpiresAt() + "\n";
-            Files.writeString(out, content);
-            // Attempt to set POSIX permissions to rw------- where supported
-            try {
-                Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-------");
-                Files.setPosixFilePermissions(out, perms);
-            } catch (UnsupportedOperationException ignored) {
-                // File system may not support POSIX permissions; that's okay for non-POSIX
-                // systems
-            }
-
-            logger.warn("Super admin initialized. Temporary credentials written to {}. Remove file after use.",
-                    out.toAbsolutePath());
-        } catch (Exception e) {
-            logger.warn("Super admin initialized but failed to write temporary credentials to file: {}",
-                    e.getMessage());
-            // Do not log the password; instruct operator to retrieve it via other means
-            logger.warn(
-                    "IMPORTANT: Temporary password was generated but could not be saved to disk. Retrieve it from application initialization flow.");
-        }
+        writeTemporaryCredentialsFile(superAdmin.getEmail(), tempPassword, superAdmin.getTempPasswordExpiresAt());
 
         logger.warn(
                 "On first login, the super admin must set a new permanent password (min 12 chars) and enable 2FA. Temporary password expires in 48 hours.");
     }
 
-    private String generateTemporaryPassword() {
+    public boolean ensurePendingSuperAdminCredentialsFile() {
+        UserInfo pendingSuperAdmin = userRepository.findAll().stream()
+                .filter(UserInfo::isSuperAdmin)
+                .filter(UserInfo::isRequiresAdminSetup)
+                .findFirst()
+                .orElse(null);
+
+        if (pendingSuperAdmin == null) {
+            return false;
+        }
+
+        Path superAdminTempFile = getSuperAdminTempFilePath();
+
+        if (Files.exists(superAdminTempFile)) {
+            ensureTemporaryCredentialsFileReadable(superAdminTempFile);
+            return true;
+        }
+
+        String previousTempPassword = pendingSuperAdmin.getTempPassword();
+        LocalDateTime previousExpiry = pendingSuperAdmin.getTempPasswordExpiresAt();
+        String regeneratedPassword = generateTemporaryPassword();
+        LocalDateTime newExpiry = LocalDateTime.now().plusHours(48);
+
+        try {
+            pendingSuperAdmin.setTempPassword(passwordEncoder.encode(regeneratedPassword));
+            pendingSuperAdmin.setTempPasswordExpiresAt(newExpiry);
+            userRepository.save(pendingSuperAdmin);
+
+            boolean fileWritten = writeTemporaryCredentialsFile(pendingSuperAdmin.getEmail(), regeneratedPassword,
+                    newExpiry);
+            if (!fileWritten) {
+                throw new IllegalStateException("Failed to write super admin temporary credentials file");
+            }
+
+            logger.warn("superadmin_temp.txt was missing; regenerated temporary credentials at {}",
+                    superAdminTempFile);
+            return true;
+        } catch (Exception e) {
+            try {
+                pendingSuperAdmin.setTempPassword(previousTempPassword);
+                pendingSuperAdmin.setTempPasswordExpiresAt(previousExpiry);
+                userRepository.save(pendingSuperAdmin);
+            } catch (Exception rollbackException) {
+                logger.error("Failed to rollback temporary password after file regeneration error: {}",
+                        rollbackException.getMessage());
+            }
+
+            logger.warn("Failed to regenerate superadmin_temp.txt for pending SUPER_ADMIN setup: {}",
+                    e.getMessage());
+            return false;
+        }
+    }
+
+    private Path getSuperAdminTempFilePath() {
+        Path configuredPath = Path.of(tempCredentialsFilePath).normalize();
+
+        if (configuredPath.isAbsolute()) {
+            return configuredPath.toAbsolutePath().normalize();
+        }
+
+        Path currentWorkingDirectory = Path.of("").toAbsolutePath().normalize();
+
+        if (configuredPath.getNameCount() > 0
+                && "backend".equals(configuredPath.getName(0).toString())
+                && currentWorkingDirectory.getFileName() != null
+                && "backend".equals(currentWorkingDirectory.getFileName().toString())) {
+            configuredPath = configuredPath.subpath(1, configuredPath.getNameCount());
+        }
+
+        return currentWorkingDirectory.resolve(configuredPath).normalize();
+    }
+
+    public Path getResolvedTempCredentialsFilePath() {
+        return getSuperAdminTempFilePath();
+    }
+
+    private boolean writeTemporaryCredentialsFile(String email, String tempPassword, LocalDateTime expiresAt) {
+        Path superAdminTempFile = getSuperAdminTempFilePath();
+
+        try {
+            Path parentDirectory = superAdminTempFile.getParent();
+            if (parentDirectory != null) {
+                Files.createDirectories(parentDirectory);
+            }
+
+            String content = "Email: " + email + "\nTemporary Password: " + tempPassword + "\nExpires At: "
+                    + expiresAt + "\n";
+
+            Files.writeString(superAdminTempFile, content, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+
+            try {
+                Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-r--r--");
+                Files.setPosixFilePermissions(superAdminTempFile, perms);
+            } catch (UnsupportedOperationException ignored) {
+                // File system may not support POSIX permissions
+            }
+
+            logger.warn("Super admin initialized. Temporary credentials written to {}. Remove file after use.",
+                    superAdminTempFile);
+            return true;
+        } catch (Exception e) {
+            logger.warn("Super admin initialized but failed to write temporary credentials to file: {}",
+                    e.getMessage());
+            logger.warn(
+                    "IMPORTANT: Temporary password was generated but could not be saved to disk. Retrieve it from application initialization flow.");
+            return false;
+        }
+    }
+
+    protected String generateTemporaryPassword() {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
         StringBuilder password = new StringBuilder();
-        Random random = new Random();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
         for (int i = 0; i < 16; i++) {
             password.append(chars.charAt(random.nextInt(chars.length())));
         }
         return password.toString();
+    }
+
+    private void ensureTemporaryCredentialsFileReadable(Path credentialsFile) {
+        try {
+            Set<PosixFilePermission> perms = PosixFilePermissions.fromString("rw-r--r--");
+            Files.setPosixFilePermissions(credentialsFile, perms);
+        } catch (UnsupportedOperationException ignored) {
+            // Non-POSIX file systems do not support explicit chmod-style permission
+            // updates.
+        } catch (Exception e) {
+            logger.warn("Unable to normalize permissions for {}: {}", credentialsFile, e.getMessage());
+        }
     }
 }

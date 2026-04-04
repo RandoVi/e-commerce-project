@@ -18,7 +18,9 @@ export default function SearchBar({ categories }: { categories: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(searchParams.get("query") ?? "");
+  const [query, setQuery] = useState(
+    searchParams.get("q") ?? searchParams.get("search") ?? searchParams.get("query") ?? ""
+  );
   const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -109,20 +111,20 @@ export default function SearchBar({ categories }: { categories: string[] }) {
     e.preventDefault();
     setShowSuggestions(false);
     if (query.trim()) {
-      router.push(`/shop?query=${encodeURIComponent(query)}`);
+      router.push(`/search?q=${encodeURIComponent(query.trim())}`);
     }
   }
 
   function handleSuggestionClick(suggestion: SearchSuggestion) {
     setShowSuggestions(false);
     if (suggestion.matchType === 'brand' && suggestion.brand) {
-      router.push(`/shop?query=${encodeURIComponent(suggestion.brand)}`);
+      router.push(`/search?q=${encodeURIComponent(suggestion.brand)}`);
     } else if (suggestion.matchType === 'category' && suggestion.categorySlug) {
       router.push(`/shop/${encodeURIComponent(suggestion.categorySlug)}`);
     } else if (suggestion.matchType === 'type' && suggestion.types && suggestion.types.length > 0) {
-      router.push(`/shop?query=${encodeURIComponent(suggestion.types[0])}`);
+      router.push(`/search?q=${encodeURIComponent(suggestion.types[0])}`);
     } else {
-      router.push(`/shop?query=${encodeURIComponent(suggestion.name)}`);
+      router.push(`/search?q=${encodeURIComponent(suggestion.name)}`);
     }
   }
 
@@ -133,6 +135,7 @@ export default function SearchBar({ categories }: { categories: string[] }) {
           <input
             value={query}
             placeholder="Search products..."
+            aria-label="Search products"
             onChange={e => setQuery(e.target.value)}
             onFocus={() => query.trim().length >= 2 && setShowSuggestions(true)}
             className={styles.searchInput}

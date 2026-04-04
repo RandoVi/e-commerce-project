@@ -106,6 +106,10 @@ describe('BulkUploadWithFiles', () => {
                         price: '29.99',
                         quantity: '100',
                         sku: 'SKU-001',
+                        lengthMm: 250,
+                        widthMm: 180,
+                        heightMm: 80,
+                        weightGrams: 420,
                         imageFilenames: ['image1.jpg', 'image2.jpg']
                     },
                     {
@@ -114,6 +118,10 @@ describe('BulkUploadWithFiles', () => {
                         price: '49.99',
                         quantity: '50',
                         sku: 'SKU-002',
+                        lengthMm: 440,
+                        widthMm: 140,
+                        heightMm: 40,
+                        weightGrams: 850,
                         imageFilenames: ['image3.jpg']
                     }
                 ]
@@ -269,10 +277,14 @@ describe('BulkUploadWithFiles', () => {
                 'sku',
                 'category_id',
                 'brand',
+                'lengthMm',
+                'widthMm',
+                'heightMm',
+                'weightGrams',
                 'image_filenames'
             ];
 
-            expect(validCsvHeaders.length).toBe(8);
+            expect(validCsvHeaders.length).toBe(12);
         });
 
         it('should show CSV parse errors', async () => {
@@ -317,9 +329,9 @@ describe('BulkUploadWithFiles', () => {
             // 2. Clicking downloads a CSV file with headers
             // 3. CSV template has all required columns
 
-            const csvTemplate = `name,description,price,quantity,sku,category_id,brand,image_filenames
-Wireless Headphones,Premium wireless headphones,129.99,50,WBH-001,1,AudioPro,"headphones1.jpg,headphones2.jpg"
-Mechanical Keyboard,Gaming keyboard,149.99,75,KBD-001,1,GamerGear,keyboard.jpg`;
+            const csvTemplate = `name,description,price,quantity,sku,category_id,brand,lengthMm,widthMm,heightMm,weightGrams,image_filenames
+Wireless Headphones,Premium wireless headphones,129.99,50,WBH-001,1,AudioPro,250,180,80,420,"headphones1.jpg,headphones2.jpg"
+Mechanical Keyboard,Gaming keyboard,149.99,75,KBD-001,1,GamerGear,440,140,40,850,keyboard.jpg`;
 
             expect(csvTemplate).toContain('name,description');
         });

@@ -6,6 +6,7 @@ import kood.config.EncryptedFieldHelper;
 import kood.security.admin.dto.AdminSetupRequest;
 import kood.security.admin.service.AdminAccountSetupService;
 import kood.security.admin.service.AdminPromotionService;
+import kood.security.admin.service.SuperAdminInitializer;
 import kood.security.auth.entity.UserInfo;
 import kood.security.auth.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -29,16 +33,19 @@ public class AdminSetupController {
         private final UserRepository userRepository;
         private final AdminAccountSetupService adminSetupService;
         private final AdminPromotionService adminPromotionService;
+        private final SuperAdminInitializer superAdminInitializer;
         private final EncryptedFieldHelper encryptedFieldHelper;
 
         public AdminSetupController(
                         UserRepository userRepository,
                         AdminAccountSetupService adminSetupService,
                         AdminPromotionService adminPromotionService,
+                        SuperAdminInitializer superAdminInitializer,
                         EncryptedFieldHelper encryptedFieldHelper) {
                 this.userRepository = userRepository;
                 this.adminSetupService = adminSetupService;
                 this.adminPromotionService = adminPromotionService;
+                this.superAdminInitializer = superAdminInitializer;
                 this.encryptedFieldHelper = encryptedFieldHelper;
         }
 
@@ -200,6 +207,42 @@ public class AdminSetupController {
                 } catch (Exception e) {
                         return ResponseEntity.badRequest()
                                         .body(Map.of("error", "Failed to complete setup: " + e.getMessage()));
+                }
+        }
+
+        /**
+         * Get the superadmin temporary credentials from file (public endpoint)
+         * This endpoint is needed on first run to display temporary admin credentials
+         * Note: File will automatically be deleted/secured by the system after admin
+         * setup
+         */
+        @GetMapping("/superadmin-credentials")
+        public ResponseEntity<?> getSuperAdminCredentials() {
+                try {
+                        Path filePath = superAdminInitializer.getResolvedTempCredentialsFilePath();
+
+                        if (!Files.exists(filePath)) {
+                                superAdminInitializer.ensurePendingSuperAdminCredentialsFile();
+                        }
+
+                        if (!Files.exists(filePath)) {
+                                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                                                .body(Map.of("error",
+                                                                "Temporary credentials file not found. Admin may already be set up."));
+                        }
+
+                        String content = Files.readString(filePath);
+
+                        return ResponseEntity.ok(Map.of(
+                                        "credentials", content,
+                                        "note",
+                                        "These are temporary credentials for the super admin account. Please set a permanent password immediately after logging in."));
+                } catch (IOException e) {
+                        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                        .body(Map.of("error", "Error reading credentials file: " + e.getMessage()));
+                } catch (Exception e) {
+                        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                                        .body(Map.of("error", "Unexpected error: " + e.getMessage()));
                 }
         }
 }

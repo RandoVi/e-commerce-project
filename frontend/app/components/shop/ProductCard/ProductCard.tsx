@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { FetchProductDTO, ProductImageDTO } from "../../../types/types";
+import { FetchProductDTO } from "../../../types/types";
 import { addToCart } from "../../../services/cartService";
 import styles from "./ProductCard.module.css";
+import ProductImage from "../../ProductImage/ProductImage";
+import { getPrimaryImageUrl } from "../../../utilities/productImage";
 
 // Helper to get primary image or first image from the images array
 function getPrimaryImage(product: FetchProductDTO): string | null {
-  if (!product.images || product.images.length === 0) return null;
-  const primary = product.images.find((img: ProductImageDTO) => img.isPrimary);
-  return primary ? primary.imageUrl : product.images[0].imageUrl;
+  return getPrimaryImageUrl(product.images);
 }
 
 // Helper to render star rating
@@ -67,7 +66,7 @@ export default function ProductCard({ product }: { product: FetchProductDTO }) {
       {/* Product Image */}
       <div className={styles.imageContainer}>
         {imageUrl ? (
-          <Image
+          <ProductImage
             src={imageUrl}
             alt={product.name}
             className={styles.image}
