@@ -23,13 +23,28 @@ export default function AdminProductsPage() {
     const [totalPages, setTotalPages] = useState(1);
     const [pageSize] = useState(10);
 
-
-    const fetchProducts = useCallback(async (pageNum: number) => {
+    const fetchProducts = useCallback(async () => {
         setLoading(true);
         setLoadError(null);
         try {
-            const res = await fetchWithRefresh(`/api/admin/products?page=${pageNum}&size=${pageSize}`);
-            const rawBody = await res.text();
+            const params = new URLSearchParams({
+                page: String(page),
+                size: String(pageSize),
+            });
+
+            const trimmedSearch = searchTerm.trim();
+            if (trimmedSearch) {
+                params.set('search', trimmedSearch);
+            }
+
+            if (categoryFilter !== 'ALL') {
+                params.set('categoryId', categoryFilter);
+            }
+
+            const res = await fetchWithRefresh(`/api/admin/products?${params.toString()}`);
+            const rawBody = typeof res.text === 'function'
+                ? await res.text()
+                : JSON.stringify(await res.json());
 
             if (!res.ok) {
                 throw new Error(rawBody || `Failed to fetch products (${res.status})`);
@@ -52,38 +67,42 @@ export default function AdminProductsPage() {
         } finally {
             setLoading(false);
         }
-    }, [pageSize]);
+    }, [page, pageSize, searchTerm, categoryFilter]);
 
     useEffect(() => {
-        fetchProducts(page);
-    }, [page, fetchProducts]);
+        fetchProducts();
+    }, [fetchProducts]);
+
+    useEffect(() => {
+        setPage(0);
+    }, [searchTerm, categoryFilter]);
 
     const deleteProduct = async (id: number) => {
         if (!confirm('Are you sure you want to delete this product?')) return;
         try {
             await fetchWithRefresh(`/api/admin/products/${id}`, { method: 'DELETE' });
-            fetchProducts(page);
+            fetchProducts();
         } catch (error) {
             console.error('Failed to delete product', error);
         }
     };
 
-    const categoryOptions = Array.from(new Set(products.map(p => p.categoryName).filter(Boolean))) as string[];
+    const categoryOptions = Array.from(
+        new Map(
+            products
+                .filter(p => p.categoryId != null && p.categoryName)
+                .map(p => [String(p.categoryId), p.categoryName] as const)
+        ).entries()
+    );
 
     const displayedProducts = products
         .filter(product => {
-            const productName = product.name?.toLowerCase() || '';
-            const sku = product.sku?.toLowerCase() || '';
-            const categoryName = product.categoryName?.toLowerCase() || '';
-            const query = searchTerm.toLowerCase().trim();
-            const matchesSearch = !query || productName.includes(query) || sku.includes(query) || categoryName.includes(query);
-            const matchesCategory = categoryFilter === 'ALL' || product.categoryName === categoryFilter;
             const matchesStock =
                 stockFilter === 'ALL' ||
                 (stockFilter === 'IN_STOCK' && product.quantity > 10) ||
                 (stockFilter === 'LOW_STOCK' && product.quantity > 0 && product.quantity <= 10) ||
                 (stockFilter === 'OUT_OF_STOCK' && product.quantity <= 0);
-            return matchesSearch && matchesCategory && matchesStock;
+            return matchesStock;
         })
         .sort((a, b) => {
             if (sortBy === 'default') return 0;
@@ -158,8 +177,8 @@ export default function AdminProductsPage() {
                     onChange={e => setCategoryFilter(e.target.value)}
                 >
                     <option value="ALL">All Categories</option>
-                    {categoryOptions.map(category => (
-                        <option key={category} value={category}>Category: {category}</option>
+                    {categoryOptions.map(([id, name]) => (
+                        <option key={id} value={id}>Category: {name}</option>
                     ))}
                 </select>
                 <select

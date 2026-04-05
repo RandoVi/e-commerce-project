@@ -13,6 +13,7 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -65,6 +66,8 @@ public class BulkUploadWithFilesService {
      * @return BulkUploadResult with detailed status for each product
      */
     @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
     public BulkUploadResult bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles)
             throws IOException {
         Map<String, String> filenameToUrlMap = new HashMap<>();
@@ -178,6 +181,8 @@ public class BulkUploadWithFilesService {
      * @return BulkUploadResult with detailed status for each product
      */
     @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
     public BulkUploadResult bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles)
             throws IOException {
         Map<String, String> filenameToUrlMap = new HashMap<>();

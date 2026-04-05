@@ -21,6 +21,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ import kood.eshop.product.entity.Product;
 import kood.eshop.product.entity.ProductBrand;
 import kood.eshop.product.entity.ProductCategory;
 import kood.eshop.product.entity.ProductImage;
+import kood.eshop.product.entity.ProductSpecifications;
 import kood.eshop.product.entity.Weight;
 import kood.eshop.product.repository.ProductBrandRepository;
 import kood.eshop.product.repository.ProductCategoryRepository;
@@ -326,7 +328,21 @@ public class AdminDashboardService {
         @Cacheable(value = "admin-products", key = "T(java.lang.String).format('page:%d:size:%d:search:%s:category:%s', #page, #size, #search ?: '', #categoryId ?: '')", unless = "#result == null || #result.content().isEmpty()")
         public PaginatedResponse<AdminProductDTO> getAllProducts(int page, int size, String search, Long categoryId) {
                 PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
-                Page<Product> productPage = productRepository.findAll(pageRequest);
+                Specification<Product> specification = null;
+
+                if (search != null && !search.trim().isEmpty()) {
+                        specification = ProductSpecifications.searchByKeyword(search.trim());
+                }
+
+                if (categoryId != null) {
+                        specification = specification == null
+                                        ? ProductSpecifications.hasCategory(categoryId)
+                                        : specification.and(ProductSpecifications.hasCategory(categoryId));
+                }
+
+                Page<Product> productPage = specification == null
+                                ? productRepository.findAll(pageRequest)
+                                : productRepository.findAll(specification, pageRequest);
 
                 List<AdminProductDTO> products = productPage.getContent().stream()
                                 .map(this::toAdminProductDTO)
@@ -341,7 +357,8 @@ public class AdminDashboardService {
         }
 
         @Transactional
-        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products", "product-reviews", "pending-reviews" }, allEntries = true)
 
         public AdminProductDTO createProduct(CreateProductRequest request) {
                 String normalizedSku = request.sku().trim();
@@ -394,7 +411,8 @@ public class AdminDashboardService {
         }
 
         @Transactional
-        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products", "product-reviews", "pending-reviews" }, allEntries = true)
         public AdminProductDTO updateProduct(Long productId, UpdateProductRequest request) {
                 Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
                 Product product = productRepository.findById(nonNullProductId)
@@ -504,7 +522,8 @@ public class AdminDashboardService {
         }
 
         @Transactional
-        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products", "product-reviews", "pending-reviews" }, allEntries = true)
         public void deleteProduct(Long productId) {
                 Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
                 Product product = productRepository.findById(nonNullProductId)
@@ -527,7 +546,8 @@ public class AdminDashboardService {
         }
 
         @Transactional
-        @CacheEvict(value = { "admin-products", "products", "product-search" }, allEntries = true)
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products" }, allEntries = true)
         public int bulkUploadProducts(MultipartFile file) throws IOException {
                 try (InputStreamReader reader = new InputStreamReader(file.getInputStream());
                                 CSVParser parser = CSVFormat.DEFAULT.parse(reader)) {
@@ -575,6 +595,8 @@ public class AdminDashboardService {
          * as semicolon-separated)
          */
         @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products" }, allEntries = true)
         public BulkUploadResult bulkUploadProductsCsv(MultipartFile file) throws IOException {
                 CSVFormat format = CSVFormat.DEFAULT.builder()
                                 .setHeader()
@@ -655,6 +677,8 @@ public class AdminDashboardService {
          * brand auto-creation
          */
         @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products" }, allEntries = true)
         public BulkUploadResult bulkUploadProductsJson(BulkProductUploadRequest request)
                         throws IllegalArgumentException {
                 List<BulkUploadResult.RowResult> results = new ArrayList<>();
@@ -846,6 +870,8 @@ public class AdminDashboardService {
         }
 
         @Transactional
+        @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+                        "featured-products" }, allEntries = true)
         public AdminProductDTO updateStock(Long productId, int quantity) {
                 Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
                 Product product = productRepository.findById(nonNullProductId)

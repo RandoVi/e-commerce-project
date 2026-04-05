@@ -1,8 +1,8 @@
 "use client"
 
 import React, { useEffect } from "react";
-import Image from "next/image";
 import styles from "./ImageModal.module.css";
+import ProductImage from "../ProductImage/ProductImage";
 
 type Props = {
     src: string;
@@ -24,7 +24,14 @@ export default function ImageModal({ src, alt = "", onClose, width = 1200, heigh
             <div className={styles.container} onClick={(e) => e.stopPropagation()}>
                 <button className={styles.close} onClick={onClose} aria-label="Close">×</button>
                 <div className={styles.imageWrap}>
-                    <Image src={src} alt={alt} width={width} height={height} className={styles.image} priority />
+                    <ProductImage
+                        src={src}
+                        alt={alt}
+                        width={width}
+                        height={height}
+                        className={styles.image}
+                        priority
+                    />
                 </div>
             </div>
         </div>

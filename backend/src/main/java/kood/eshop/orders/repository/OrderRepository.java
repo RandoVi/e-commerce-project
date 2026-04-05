@@ -76,6 +76,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                         @Param("productId") Long productId,
                         @Param("status") OrderStatus status);
 
+        @Query("SELECT CASE WHEN COUNT(o) > 0 THEN true ELSE false END FROM Order o JOIN o.items oi WHERE o.user.id = :userId AND oi.product.id = :productId AND o.status IN :statuses")
+        boolean existsByUserIdAndProductIdAndStatusIn(
+                        @Param("userId") Long userId,
+                        @Param("productId") Long productId,
+                        @Param("statuses") List<OrderStatus> statuses);
+
         // Find processing orders with expired reservations
         @Query("SELECT DISTINCT o FROM Order o LEFT JOIN FETCH o.items WHERE o.status = :status AND o.reservationExpiryAt IS NOT NULL AND o.reservationExpiryAt < :expiryThreshold")
         List<Order> findExpiredProcessingOrders(@Param("status") OrderStatus status,

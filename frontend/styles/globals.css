@@ -141,7 +141,16 @@ img {
 button {
   font-family: inherit;
   cursor: pointer;
-  white-space: normal;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+
+a {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
 }
 
 input,
@@ -161,8 +170,6 @@ li,
 td,
 th,
 label,
-a,
-button,
 summary {
   overflow-wrap: anywhere;
   word-break: break-word;

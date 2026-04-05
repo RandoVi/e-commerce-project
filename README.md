@@ -241,49 +241,28 @@ If you are not using nginx (the repo includes an nginx reverse-proxy for HTTPS a
 
 ## 📊 Performance & Load Testing
 
-- **Goal (P2)**: keep response time within **5s** and track **transaction throughput** under load.
-- **Suite (consolidated)**: `smoke-test.js`, `guest-checkout-e2e.js`, `authenticated-checkout-e2e.js`, `rate-limiting-validation.js`, `threshold-breakpoint-test.js` (optional extreme: `ultimate-load-test.js`).
-- **Evidence folder**: `load-tests/results/`.
-- **How scenarios work**: see `load-tests/README.md` for scenario flow, metrics, and interpretation guidance.
+- **Goal (P2)**: validate response-time SLO and transaction throughput under normal + peak traffic.
+- **Canonical suite**:
+  - `load-tests/platform-critical-load-test.js`
+  - `load-tests/max-concurrency-breakpoint-test.js`
+- **Runner**: `cd load-tests && bash run-tests.sh`
+- **Generated evidence**: timestamped run artifacts under `load-tests/results/<timestamp>/` including summary JSON, logs, and `load-test-report.md` with transaction throughput and breakpoint data.
 
-### Load-Test Evidence (2026-04-03)
+What the consolidated report includes:
 
-- `load-tests/results/smoke_20260403_221508.json`
-- `load-tests/results/smoke_20260403_221508.log`
-- `load-tests/results/rate_limit_20260403_221713.json`
-- `load-tests/results/rate_limit_20260403_221713.log`
-- `load-tests/results/threshold_20260403_223540.json`
-- `load-tests/results/threshold_20260403_223540.log`
+- 90% request latency check against 2s target
+- throughput against normal/peak expectations
+- 98% success and <5% error validation
+- max safe concurrency before response time exceeds 5s
+- optional backend CPU/memory pressure samples (Docker-based)
 
-### Response-Time & Throughput Summary
+For detailed scenario behavior and env vars, see [load-tests/README.md](load-tests/README.md).
 
-| Scenario                                              | p95 Response Time | Max Response Time | Request Throughput |                 Transaction Throughput | 5s Target Status                       |
-| ----------------------------------------------------- | ----------------: | ----------------: | -----------------: | -------------------------------------: | -------------------------------------- |
-| Smoke (`smoke-test.js`)                               |          21.60 ms |          48.11 ms |         2.95 req/s |                            0.98 iter/s | ✅ Pass (p95 < 5s)                     |
-| Rate-limit stress (`rate-limiting-validation.js`)     |           9.80 ms |        5149.41 ms |       333.22 req/s | 112.17 successful req/s (81.14 iter/s) | ⚠️ p95 pass, single-request max breach |
-| Threshold breakpoint (`threshold-breakpoint-test.js`) |         293.74 ms |        6389.29 ms |      1231.76 req/s |                          396.69 iter/s | ✅ Threshold reached and captured      |
+### Utility Scripts (Kept, Not Benchmark Suite)
 
-Source metrics are taken directly from k6 summary exports:
+`load-tests/utility/` remains in the repository because E2E automation still uses it (for example, `scripts/run-e2e.sh` invokes `load-tests/utility/stripe-e2e.js`).
 
-- `http_req_duration` (`p(95)`, `max`)
-- `http_reqs.rate` (request throughput)
-- `successful_requests.rate` and `iterations.rate` (transaction throughput)
-
-### Performance Analysis
-
-- **5s response-time objective** is met at service percentile level in both runs (`p95` well below 5000 ms).
-- Under stress, throughput scales to **333.22 req/s** total request rate, with **112.17 successful transactions/s** and **81.14 iterations/s**.
-- One outlier reached **5149.41 ms** in the rate-limit run, indicating tail-latency spikes at extreme load and/or contention windows.
-- In the threshold run, first captured breach occurred at **elapsed 13,504 ms** with **duration 6,389.12 ms**, **status 200**, **method GET**, endpoint **`/api/health`**.
-- At breach time, run-level throughput was **1231.76 req/s** with **396.69 iter/s**, and test status was **`BREAKPOINT REACHED (>= 5s)`**.
-- Smoke run exposes functional instability (`products list 200` check failures), so latency is good but correctness is not yet release-gate quality.
-- Rate-limit behavior is active and observable (high 429 volume), which protects backend capacity but impacts effective success rate.
-
-Recommended follow-up:
-
-1. Keep SLO gate as `p95 < 5000 ms` and add an additional tail guard (`p(99) < 5000 ms` or `max < 5000 ms`) for stricter control.
-2. Stabilize failing smoke checks first, then re-run both scenarios to produce clean baseline evidence.
-3. Publish trend snapshots per run date (p95, p99, throughput, fail rate) in this section for regression tracking.
+These utility scripts are for focused payment/refund/concurrency diagnostics and are intentionally excluded from the canonical two-test load benchmark run.
 
 ## 🛡️ Security Hardening
 

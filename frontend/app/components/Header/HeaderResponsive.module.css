@@ -42,10 +42,41 @@
 }
 
 .navLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #1a4a1a;
   text-decoration: none;
   font-weight: 600;
   font-size: clamp(0.85rem, 1.2vw, 0.95rem);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
+}
+
+.navLink:hover {
+  color: #2d5a2d;
+}
+
+.logoutButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1a4a1a;
+  background: transparent;
+  border: none;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: clamp(0.85rem, 1.2vw, 0.95rem);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
+  cursor: pointer;
+  padding: 0;
+}
+
+.logoutButton:hover {
+  color: #2d5a2d;
 }
 
 .controls {
@@ -100,7 +131,8 @@
 }
 
 .mobileNavLink {
-  display: block;
+  display: inline-flex;
+  align-items: center;
   padding: 0.6rem 0.75rem;
   text-decoration: none;
   color: #1a4a1a;
@@ -109,6 +141,9 @@
   width: 100%;
   text-align: left;
   font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   border-radius: 6px;
   cursor: pointer;
 }

@@ -12,7 +12,8 @@
 
 # testing
 /coverage
-/load-tests/results
+/load-tests/results/**
+/frontend-jest-results.json
 
 # next.js
 /.next/

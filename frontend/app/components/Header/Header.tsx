@@ -52,15 +52,15 @@ export default function Header({ user, loading, handleLogout }: HeaderProps) {
     return (
         <header className={styles.header}>
             <div className={styles.upperNav}>
-                <Link href="/customer-service">
-                    <button className={styles.supportButton}>Support</button>
+                <Link href="/customer-service" className={styles.supportButton}>
+                    Support
                 </Link>
-                <Link href="/about">
-                    <button className={styles.supportButton}>About Us</button>
+                <Link href="/about" className={styles.supportButton}>
+                    About Us
                 </Link>
                 {isAdmin && (
-                    <Link href="/admin">
-                        <button className={styles.adminButton}>Admin Dashboard</button>
+                    <Link href="/admin" className={styles.adminButton}>
+                        Admin Dashboard
                     </Link>
                 )}
             </div>
@@ -101,9 +101,7 @@ export default function Header({ user, loading, handleLogout }: HeaderProps) {
                         </>
                     ) : (
                         <div className={styles.authDiv}>
-                            <Link href="/login">
-                                <button className={styles.loginButton}>Sign In</button>
-                            </Link>
+                            <Link href="/login" className={styles.loginButton}>Sign In</Link>
                         </div>
                     )}
 
@@ -112,12 +110,10 @@ export default function Header({ user, loading, handleLogout }: HeaderProps) {
                         onMouseEnter={() => setShowCartPreview(true)}
                         onMouseLeave={() => setShowCartPreview(false)}
                     >
-                        <Link href="/cart">
-                            <button className={styles.cartButton}>
-                                <Image src={'/cart_icon.png'} alt="Cart icon" width={28} height={28} />
-                                Cart
-                                {cartCount > 0 && <span className={styles.cartBadge}>{cartCount}</span>}
-                            </button>
+                        <Link href="/cart" className={styles.cartButton}>
+                            <Image src={'/cart_icon.png'} alt="Cart icon" width={28} height={28} />
+                            Cart
+                            {cartCount > 0 && <span className={styles.cartBadge}>{cartCount}</span>}
                         </Link>
                         {showCartPreview && cartItems.length > 0 && (
                             <CartPreview
@@ -153,21 +149,20 @@ export default function Header({ user, loading, handleLogout }: HeaderProps) {
                 <div className={styles.mobileMenu} role="dialog" aria-modal={true}>
                     <nav className={styles.mobileNav}>
                         {navLinks.map((link) => (
-                            <Link href={link.href} key={link.href}>
-                                <button className={styles.textButton} onClick={() => setMobileMenuOpen(false)}>
-                                    {link.label}
-                                </button>
+                            <Link
+                                href={link.href}
+                                key={link.href}
+                                className={styles.textButton}
+                                onClick={() => setMobileMenuOpen(false)}
+                            >
+                                {link.label}
                             </Link>
                         ))}
-                        <Link href="/account">
-                            <button className={styles.textButton} onClick={() => setMobileMenuOpen(false)}>
-                                Account
-                            </button>
+                        <Link href="/account" className={styles.textButton} onClick={() => setMobileMenuOpen(false)}>
+                            Account
                         </Link>
-                        <Link href="/cart">
-                            <button className={styles.textButton} onClick={() => setMobileMenuOpen(false)}>
-                                Cart
-                            </button>
+                        <Link href="/cart" className={styles.textButton} onClick={() => setMobileMenuOpen(false)}>
+                            Cart
                         </Link>
                     </nav>
                 </div>
@@ -176,9 +171,7 @@ export default function Header({ user, loading, handleLogout }: HeaderProps) {
             <div className={styles.lowerNavWrapper}>
                 <nav className={styles.lowerNav}>
                     {navLinks.map((link) => (
-                        <Link href={link.href} key={link.href}>
-                            <button className={styles.textButton}>{link.label}</button>
-                        </Link>
+                        <Link href={link.href} key={link.href} className={styles.textButton}>{link.label}</Link>
                     ))}
                 </nav>
             </div>

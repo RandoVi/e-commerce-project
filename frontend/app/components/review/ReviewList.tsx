@@ -15,9 +15,10 @@ import type { Review } from '../../types/review';
 interface ReviewListProps {
   productId: number;
   user?: { email: string, tokenStatus: string, roles?: string[], id?: number } | null;
+  onReviewSubmitted?: () => void;
 }
 
-export default function ReviewList({ productId, user }: ReviewListProps) {
+export default function ReviewList({ productId, user, onReviewSubmitted }: ReviewListProps) {
   const [canReview, setCanReview] = useState(false);
   const [checkingPurchase, setCheckingPurchase] = useState(true);
   const [pendingReview, setPendingReview] = useState<Review | null>(null);
@@ -155,6 +156,7 @@ export default function ReviewList({ productId, user }: ReviewListProps) {
     if (review.status === 'PENDING') {
       setPendingReview(review);
     }
+    onReviewSubmitted?.();
     // Mark as reviewed after successful submission
     setHasReviewed(true);
     setPage(0);

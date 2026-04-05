@@ -27,8 +27,15 @@
 }
 
 .supportButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.25rem 0.75rem;
   font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #2d5a2d;
   background: transparent;
   border: none;
@@ -49,8 +56,15 @@
 }
 
 .adminButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.25rem 0.75rem;
   font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #fff;
   background: #dc2626;
   border-radius: 4px;
@@ -208,9 +222,15 @@
 }
 
 .accountButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.6rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #1a4a1a;
   background: #c8dcc8;
   border: 1px solid #4a7a4a;
@@ -230,9 +250,15 @@
 }
 
 .loginButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.6rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #1a4a1a;
   background: #c8dcc8;
   border: 1px solid #4a7a4a;
@@ -252,9 +278,15 @@
 }
 
 .signupButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.6rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: white;
   background: #4a7a4a;
   border: none;
@@ -299,12 +331,16 @@
 }
 
 .cartButton {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 0.6rem 1.25rem;
   font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #1a4a1a;
   background: #c8dcc8;
   border: 1px solid #4a7a4a;
@@ -348,9 +384,15 @@
 }
 
 .textButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #2d5a2d;
   background: transparent;
   border: none;
@@ -384,9 +426,15 @@
 }
 
 .secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-wrap: nowrap;
   color: #2d5a2d;
   background: transparent;
   border: 1px solid #8cb88c;

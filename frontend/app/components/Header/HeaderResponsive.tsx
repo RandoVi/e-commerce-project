@@ -110,8 +110,7 @@ export default function HeaderResponsive({ user, loading, onLogout }: HeaderResp
                                 )}
                                 <button
                                     onClick={handleLogoutClick}
-                                    className={styles.navLink}
-                                    style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
+                                    className={styles.logoutButton}
                                 >
                                     Logout
                                 </button>

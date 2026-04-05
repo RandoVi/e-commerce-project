@@ -55,6 +55,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
   const [loading, setLoading] = useState(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [displayReviewCount, setDisplayReviewCount] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const { handleAddToCart, addingToCart, addedToCart, error: cartError } = useAddToCart() as any;
 
@@ -76,6 +77,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
         const data = await fetchProductDataById(idAsNumber);
         if (isMounted) {
           setProduct(data);
+          setDisplayReviewCount(data?.reviewCount ?? 0);
           if (data) {
             setSelectedImage(getPrimaryImage(data));
           }
@@ -194,7 +196,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
             <div className={styles.rating}>
               <span className={styles.stars}>{renderStars(product.rating)}</span>
               <span className={styles.ratingSummary}>
-                {product.rating.toFixed(1)}{product.reviewCount ? ` (${product.reviewCount} reviews)` : ''}
+                {product.rating.toFixed(1)}{displayReviewCount > 0 ? ` (${displayReviewCount} reviews)` : ''}
               </span>
             </div>
           )}
@@ -359,7 +361,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
       />
 
       {/* Product Reviews */}
-      <ReviewList productId={product.id} user={user} />
+      <ReviewList productId={product.id} user={user} onReviewSubmitted={() => setDisplayReviewCount((prev) => prev + 1)} />
       {showModal && selectedImage && (
         <ImageModal src={selectedImage} alt={product.name} onClose={() => setShowModal(false)} width={1200} height={900} />
       )}

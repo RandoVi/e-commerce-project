@@ -3,9 +3,9 @@ package kood.eshop.review.service;
 
 import java.util.Optional;
 import java.util.Objects;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -47,7 +47,8 @@ public class ReviewService {
 	 * Throws DuplicateReviewException if user already reviewed
 	 */
 	@Transactional
-	@CacheEvict(value = { "product-reviews", "pending-reviews" }, allEntries = true)
+	@CacheEvict(value = { "product-reviews", "pending-reviews", "products", "product", "product-search",
+			"featured-products" }, allEntries = true)
 	public Review createReview(@NonNull UserInfo user, @NonNull Long productId, @NonNull Integer rating,
 			String comment, boolean anonymous) {
 		Product product = productRepository.findById(productId)
@@ -55,7 +56,7 @@ public class ReviewService {
 
 		// Check eligibility first
 		if (!canUserReviewProduct(user, productId)) {
-			throw new RuntimeException("You have not purchased this product or order is not delivered");
+			throw new RuntimeException("You have not purchased this product or payment has not completed");
 		}
 
 		// Check if user already reviewed this product
@@ -85,14 +86,13 @@ public class ReviewService {
 	 * @return true if user has a delivered order for the product
 	 */
 	private boolean canUserReviewProduct(@NonNull UserInfo user, @NonNull Long productId) {
-		return orderRepository.existsByUserIdAndProductIdAndStatus(
-				user.getId(), productId, OrderStatus.DELIVERED);
+		return orderRepository.existsByUserIdAndProductIdAndStatusIn(
+				user.getId(), productId, List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.DELIVERED));
 	}
 
 	/**
 	 * Get approved reviews for a product (sorted by helpfulness)
 	 */
-	@Cacheable(value = "product-reviews", key = "#productId + ':' + #pageable.pageNumber + ':' + #pageable.pageSize", unless = "#result == null || #result.isEmpty()")
 	public Page<Review> getProductReviews(Long productId, Pageable pageable) {
 		return reviewRepository.findApprovedByProductIdOrderByHelpfulness(productId, pageable);
 	}
@@ -166,7 +166,6 @@ public class ReviewService {
 	/**
 	 * Get pending reviews for moderation
 	 */
-	@Cacheable(value = "pending-reviews", key = "#pageable.pageNumber + ':' + #pageable.pageSize", unless = "#result == null || #result.isEmpty()")
 	public Page<Review> getPendingReviews(Pageable pageable) {
 		return reviewRepository.findByStatus(ReviewStatus.PENDING, pageable);
 	}
@@ -193,7 +192,8 @@ public class ReviewService {
 	 * Approve review (admin)
 	 */
 	@Transactional
-	@CacheEvict(value = { "product-reviews", "pending-reviews" }, allEntries = true)
+	@CacheEvict(value = { "product-reviews", "pending-reviews", "products", "product", "product-search",
+			"featured-products" }, allEntries = true)
 	public void approveReview(Long reviewId) {
 		Review review = reviewRepository.findById(Objects.requireNonNull(reviewId))
 				.orElseThrow(() -> new RuntimeException("Review not found"));
@@ -206,7 +206,8 @@ public class ReviewService {
 	 * Reject review (admin)
 	 */
 	@Transactional
-	@CacheEvict(value = { "product-reviews", "pending-reviews" }, allEntries = true)
+	@CacheEvict(value = { "product-reviews", "pending-reviews", "products", "product", "product-search",
+			"featured-products" }, allEntries = true)
 	public void rejectReview(Long reviewId, String reason) {
 		Review review = reviewRepository.findById(Objects.requireNonNull(reviewId))
 				.orElseThrow(() -> new RuntimeException("Review not found"));
@@ -218,7 +219,8 @@ public class ReviewService {
 	 * Delete review (admin)
 	 */
 	@Transactional
-	@CacheEvict(value = { "product-reviews", "pending-reviews" }, allEntries = true)
+	@CacheEvict(value = { "product-reviews", "pending-reviews", "products", "product", "product-search",
+			"featured-products" }, allEntries = true)
 	public void deleteReview(Long reviewId) {
 		Review review = reviewRepository.findById(Objects.requireNonNull(reviewId))
 				.orElseThrow(() -> new RuntimeException("Review not found"));

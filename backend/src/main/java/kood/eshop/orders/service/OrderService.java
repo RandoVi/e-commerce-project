@@ -782,11 +782,12 @@ public class OrderService {
     }
 
     public boolean hasPurchasedProduct(Long userId, Long productId) {
-        // Allow reviews only for delivered orders
-        return orderRepository.existsByUserIdAndProductIdAndStatus(
+        // Allow reviews once payment is completed or order is already in
+        // fulfillment/delivery
+        return orderRepository.existsByUserIdAndProductIdAndStatusIn(
                 userId,
                 productId,
-                OrderStatus.DELIVERED);
+                List.of(OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.DELIVERED));
     }
 
 }

@@ -321,19 +321,41 @@
 
 @media (min-width: 1024px) {
   .accountPage {
-    padding: 2.4rem 1.25rem 3.2rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+    padding: 2rem 1.25rem 2.6rem;
+    align-items: start;
+    max-width: 1240px;
+    margin: 0 auto;
   }
 
   .accountHeader {
+    grid-column: 1 / -1;
+    order: 0;
     font-size: 2.45rem;
-    margin-bottom: 1.8rem;
-    padding: 0 0.5rem;
+    margin-bottom: 0.25rem;
+    padding: 0 0.5rem 0.1rem;
   }
 
   .accountSection {
-    margin-bottom: 1.3rem;
-    padding: 1.4rem 1.5rem;
-    gap: 1.15rem;
+    margin: 0;
+    padding: 1rem 1.1rem;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+
+  .accountSection:nth-of-type(3) {
+    order: 2;
+  }
+
+  .accountSection:nth-of-type(4) {
+    order: 4;
+    grid-column: 1 / -1;
+  }
+
+  .accountSection:nth-of-type(5) {
+    order: 3;
   }
 
   .accountSection:hover {
@@ -346,10 +368,27 @@
   }
 
   .accountValue {
-    font-size: 1.05rem;
+    font-size: 0.98rem;
+    line-height: 1.45;
   }
 
   .account2FACard {
-    padding: 1.4rem;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .accountButton {
+    padding: 0.6rem 1rem;
+    font-size: 0.88rem;
+    white-space: nowrap;
+  }
+
+  .accountEditRow {
+    gap: 0.75rem;
+  }
+
+  .accountInput {
+    font-size: 0.92rem;
+    padding: 0.65rem 0.9rem;
   }
 }
