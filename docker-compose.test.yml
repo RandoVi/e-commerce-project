@@ -5,5 +5,8 @@ services:
       # the main docker-compose.yml via `-f docker-compose.yml -f docker-compose.test.yml`.
       SPRING_PROFILES_ACTIVE: test
       MANAGEMENT_HEALTH_ELASTICSEARCH_ENABLED: false
+      # Load/performance test variant: disable application rate limiting so the
+      # benchmark measures actual service capacity instead of 429 throttling.
+      APP_RATE_LIMITING_ENABLED: false
     # Optionally expose additional envs for test runs
     # For tests we keep the same ports; the load-tests will target localhost:8080

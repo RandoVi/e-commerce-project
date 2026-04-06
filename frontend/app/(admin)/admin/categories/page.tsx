@@ -160,8 +160,20 @@ export default function AdminCategoriesPage() {
     return (
         <div className={styles.container}>
             <div className={styles.pageHeader}>
-                <h1 className={styles.heading}>Categories</h1>
-                <button className={styles.actionButton} onClick={() => openModal()}>Add New Category</button>
+                <div className={styles.headerContent}>
+                    <div className={styles.breadcrumb}>
+                        <Link href="/admin" className={styles.breadcrumbLink}>
+                            Admin
+                        </Link>
+                        &nbsp;/&nbsp;
+                        <span className={styles.breadcrumbCurrent}>Categories</span>
+                    </div>
+                    <h1 className={styles.heading}>Categories</h1>
+                </div>
+                <div className={styles.headerActions}>
+                    <Link href="/admin" className={styles.backButton}>← Back to Dashboard</Link>
+                    <button className={styles.actionButton} onClick={() => openModal()}>Add New Category</button>
+                </div>
             </div>
 
             <div className={styles.controls}>

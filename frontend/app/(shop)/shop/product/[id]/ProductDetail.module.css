@@ -54,6 +54,9 @@
 .mainImage {
   position: relative;
   aspect-ratio: 1;
+  width: min(100%, 560px);
+  max-height: 560px;
+  margin: 0 auto;
   background: #f9fafb;
   border-radius: 16px;
   overflow: hidden;
@@ -462,6 +465,11 @@
   .productLayout {
     grid-template-columns: 1fr;
     gap: 1.5rem;
+  }
+
+  .mainImage {
+    width: 100%;
+    max-height: none;
   }
 
   .name {

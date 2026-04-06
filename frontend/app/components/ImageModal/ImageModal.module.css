@@ -5,25 +5,57 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: auto;
   z-index: 9999;
 }
 .container {
   position: relative;
   max-width: 95vw;
   max-height: 95vh;
+  min-width: 320px;
+  min-height: 240px;
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: auto;
+  resize: both;
 }
 .imageWrap {
-  width: 100%;
-  height: auto;
+  width: fit-content;
+  max-width: 90vw;
+  max-height: 88vh;
+  overflow: auto;
   display: block;
 }
 .image {
+  display: block;
   object-fit: contain;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
   border-radius: 6px;
+}
+
+.hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10000;
+}
+
+@media (max-width: 640px) {
+  .hint {
+    display: none;
+  }
 }
 .close {
   position: absolute;

@@ -25,11 +25,44 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
+.headerContent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  align-items: center;
+}
+
 .heading {
   font-size: 1.45rem;
   font-weight: 700;
   margin: 0;
   color: #1f2937;
+}
+
+.breadcrumb {
+  font-size: 0.9rem;
+  color: #6b7280;
+}
+
+.breadcrumbLink {
+  color: #1a5c1a;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.breadcrumbLink:hover {
+  text-decoration: underline;
+}
+
+.breadcrumbCurrent {
+  color: #6b7280;
 }
 
 .actionButtons {
@@ -51,6 +84,29 @@
   text-decoration: none;
   display: inline-block;
   box-shadow: 0 4px 12px rgba(45, 106, 45, 0.2);
+}
+
+.backButton {
+  padding: 0.75rem 1.15rem;
+  background: #f3f4f6;
+  color: #1f2937;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.backButton:hover {
+  background: #e5e7eb;
+  border-color: #cbd5e1;
+}
+
+.backButton:focus-visible,
+.actionButton:focus-visible {
+  outline: 3px solid #2d6a2d;
+  outline-offset: 2px;
 }
 
 .actionButton:hover {
@@ -279,8 +335,18 @@
     align-items: stretch;
   }
 
+  .headerActions {
+    justify-content: stretch;
+  }
+
   .actionButton {
     width: fit-content;
+  }
+
+  .backButton,
+  .actionButton {
+    width: 100%;
+    text-align: center;
   }
 }
 

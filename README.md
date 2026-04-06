@@ -245,8 +245,35 @@ If you are not using nginx (the repo includes an nginx reverse-proxy for HTTPS a
 - **Canonical suite**:
   - `load-tests/platform-critical-load-test.js`
   - `load-tests/max-concurrency-breakpoint-test.js`
+- **Regular usage**: keep `APP_RATE_LIMITING_ENABLED=true` so the backend enforces
+  normal request throttling for production-like behavior.
+- **Benchmark variant**: run the stack with `docker-compose.test.yml`, which sets
+  `APP_RATE_LIMITING_ENABLED=false` so the load tests measure capacity without
+  backend throttling.
 - **Runner**: `cd load-tests && bash run-tests.sh`
 - **Generated evidence**: timestamped run artifacts under `load-tests/results/<timestamp>/` including summary JSON, logs, and `load-test-report.md` with transaction throughput and breakpoint data.
+
+### Regular usage vs testing environment
+
+Use two distinct stack modes:
+
+1. **Regular development / host validation**
+   - Start with `docker compose up -d --build`.
+   - Leave `APP_RATE_LIMITING_ENABLED=true` in the root `.env`.
+   - This is the default path for normal browsing, admin actions, and API usage.
+
+2. **Load-test / capacity mode**
+   - Start with `docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build`.
+   - Set `APP_RATE_LIMITING_ENABLED=false` for the run.
+   - Use the load-test runner against the backend directly when you want to measure
+     service capacity instead of gateway throttling.
+
+Operational note:
+
+- `APP_RATE_LIMITING_ENABLED` is the single feature flag for the backend rate limiter.
+- The load-test overlay disables it so the backend can be measured at real throughput.
+- In the current compose setup, nginx always uses the non-rate-limited config from [nginx/nginx.conf](nginx/nginx.conf); the test overlay only turns off the backend limiter.
+- If you intentionally want to benchmark through nginx, set `ALLOW_NGINX_BASE_URL=true` in the load-test environment; otherwise the runner redirects to the backend to avoid nginx skew.
 
 What the consolidated report includes:
 

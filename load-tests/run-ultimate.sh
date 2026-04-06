@@ -10,6 +10,33 @@ cd "$ROOT_DIR/load-tests"
 BACKEND_URL="${BASE_URL:-http://localhost:8080}"
 TEST_FILE="$(pwd)/max-concurrency-breakpoint-test.js"
 
+normalize_backend_url() {
+  local configured="$1"
+  local allow_nginx="${ALLOW_NGINX_BASE_URL:-false}"
+
+  if [ "$allow_nginx" = "true" ]; then
+    echo "$configured"
+    return
+  fi
+
+  case "$configured" in
+    https://localhost|https://localhost:443|http://localhost|http://localhost:80|https://127.0.0.1|https://127.0.0.1:443|http://127.0.0.1|http://127.0.0.1:80)
+      echo "http://localhost:8080"
+      return
+      ;;
+    *)
+      echo "$configured"
+      return
+      ;;
+  esac
+}
+
+RESOLVED_BACKEND_URL="$(normalize_backend_url "$BACKEND_URL")"
+if [ "$RESOLVED_BACKEND_URL" != "$BACKEND_URL" ]; then
+  echo "⚠ BASE_URL points to nginx ($BACKEND_URL); using direct backend $RESOLVED_BACKEND_URL to avoid nginx rate limits."
+fi
+BACKEND_URL="$RESOLVED_BACKEND_URL"
+
 if ! command -v k6 &> /dev/null; then
   echo "k6 is not installed. Install it first: https://k6.io/docs/getting-started/installation/"
   exit 1

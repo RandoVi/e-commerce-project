@@ -180,6 +180,17 @@
   flex: 1;
 }
 
+.shippingFieldGroup {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.shippingFieldLabel {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .profileFieldLabel {
   min-width: 120px;
   font-weight: 600;

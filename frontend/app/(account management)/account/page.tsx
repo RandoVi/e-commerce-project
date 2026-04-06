@@ -204,26 +204,56 @@ export default function Account() {
         {editField.shippingAddress ? (
           <>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="First Name" aria-label="Shipping first name" value={shippingEdit?.firstName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, firstName: e.target.value })} />
-              <input className={styles.accountInput} placeholder="Last Name" aria-label="Shipping last name" value={shippingEdit?.lastName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, lastName: e.target.value })} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-first-name">First Name</label>
+                <input id="shipping-first-name" className={styles.accountInput} placeholder="First name" aria-label="Shipping first name" value={shippingEdit?.firstName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, firstName: e.target.value })} />
+              </div>
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-last-name">Last Name</label>
+                <input id="shipping-last-name" className={styles.accountInput} placeholder="Last name" aria-label="Shipping last name" value={shippingEdit?.lastName || ""} onChange={e => setShippingEdit({ ...shippingEdit!, lastName: e.target.value })} />
+              </div>
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Street" aria-label="Shipping street" value={shippingEdit?.street || ""} onChange={e => setShippingEdit({ ...shippingEdit!, street: e.target.value })} />
-              <input className={styles.accountInput} placeholder="House Number" aria-label="Shipping house number" value={shippingEdit?.houseNumber || ""} onChange={e => setShippingEdit({ ...shippingEdit!, houseNumber: e.target.value })} style={{ maxWidth: '120px' }} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-street">Street</label>
+                <input id="shipping-street" className={styles.accountInput} placeholder="Street name" aria-label="Shipping street" value={shippingEdit?.street || ""} onChange={e => setShippingEdit({ ...shippingEdit!, street: e.target.value })} />
+              </div>
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-house-number">House Number</label>
+                <input id="shipping-house-number" className={styles.accountInput} placeholder="e.g. 12A" aria-label="Shipping house number" value={shippingEdit?.houseNumber || ""} onChange={e => setShippingEdit({ ...shippingEdit!, houseNumber: e.target.value })} style={{ maxWidth: '120px' }} />
+              </div>
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Apartment/Unit" aria-label="Shipping apartment or unit" value={shippingEdit?.buildingUnit || ""} onChange={e => setShippingEdit({ ...shippingEdit!, buildingUnit: e.target.value })} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-apartment">Apartment / Unit (optional)</label>
+                <input id="shipping-apartment" className={styles.accountInput} placeholder="e.g. Apt 5" aria-label="Shipping apartment or unit" value={shippingEdit?.buildingUnit || ""} onChange={e => setShippingEdit({ ...shippingEdit!, buildingUnit: e.target.value })} />
+              </div>
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="City/Municipality" aria-label="Shipping city or municipality" value={shippingEdit?.municipality || ""} onChange={e => setShippingEdit({ ...shippingEdit!, municipality: e.target.value })} />
-              <input className={styles.accountInput} placeholder="County/State" aria-label="Shipping county or state" value={shippingEdit?.county || ""} onChange={e => setShippingEdit({ ...shippingEdit!, county: e.target.value })} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-city">City / Municipality</label>
+                <input id="shipping-city" className={styles.accountInput} placeholder="City or municipality" aria-label="Shipping city or municipality" value={shippingEdit?.municipality || ""} onChange={e => setShippingEdit({ ...shippingEdit!, municipality: e.target.value })} />
+              </div>
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-county">County / State</label>
+                <input id="shipping-county" className={styles.accountInput} placeholder="County or state" aria-label="Shipping county or state" value={shippingEdit?.county || ""} onChange={e => setShippingEdit({ ...shippingEdit!, county: e.target.value })} />
+              </div>
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Postal Code" aria-label="Shipping postal code" value={shippingEdit?.postalCode || ""} onChange={e => setShippingEdit({ ...shippingEdit!, postalCode: e.target.value })} />
-              <input className={styles.accountInput} placeholder="Country" aria-label="Shipping country" value={shippingEdit?.country || ""} onChange={e => setShippingEdit({ ...shippingEdit!, country: e.target.value })} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-postal-code">Postal Code</label>
+                <input id="shipping-postal-code" className={styles.accountInput} placeholder="e.g. 10115" aria-label="Shipping postal code" value={shippingEdit?.postalCode || ""} onChange={e => setShippingEdit({ ...shippingEdit!, postalCode: e.target.value })} />
+              </div>
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-country">Country</label>
+                <input id="shipping-country" className={styles.accountInput} placeholder="Country" aria-label="Shipping country" value={shippingEdit?.country || ""} onChange={e => setShippingEdit({ ...shippingEdit!, country: e.target.value })} />
+              </div>
             </div>
             <div className={styles.accountEditRow}>
-              <input className={styles.accountInput} placeholder="Phone" aria-label="Shipping phone" value={shippingEdit?.phone || ""} onChange={e => setShippingEdit({ ...shippingEdit!, phone: e.target.value })} />
+              <div className={styles.shippingFieldGroup}>
+                <label className={styles.shippingFieldLabel} htmlFor="shipping-phone">Phone Number</label>
+                <input id="shipping-phone" className={styles.accountInput} placeholder="e.g. +372 5555 1234" aria-label="Shipping phone" value={shippingEdit?.phone || ""} onChange={e => setShippingEdit({ ...shippingEdit!, phone: e.target.value })} />
+              </div>
             </div>
             <button className={styles.accountButton} onClick={() => handleShippingFieldSave('shippingAddress' as any)}>Save</button>
             <button className={styles.accountButton} onClick={() => { setEditField(prev => ({ ...prev, shippingAddress: false })); setShippingEdit(user.shippingAddress || null); }}>Cancel</button>

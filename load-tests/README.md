@@ -74,6 +74,8 @@ The report includes:
 ## Environment Variables
 
 - `BASE_URL` (default: `http://localhost:8080`)
+- If `BASE_URL` is set to `https://localhost` / `:443` / `:80`, runners auto-switch to `http://localhost:8080` to avoid nginx `limit_req` skewing benchmark results.
+- `ALLOW_NGINX_BASE_URL=true` (optional, keeps nginx URL if you explicitly want to test through nginx)
 - `AUTH_EMAIL` (optional, enables authenticated path in Test 1)
 - `AUTH_PASSWORD` (optional, enables authenticated path in Test 1)
 - `EXPECTED_NORMAL_TPS` (default: `10`)
@@ -86,6 +88,20 @@ The report includes:
 ```bash
 cd load-tests
 bash run-ultimate.sh
+```
+
+## Rate-limiter-removed benchmark variant
+
+For capacity runs, use the test compose overlay so the backend starts with
+`APP_RATE_LIMITING_ENABLED=false`. That removes throttling from the benchmark path and
+lets the load tests measure service capacity rather than 429 behavior.
+
+Example:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+cd load-tests
+bash run-tests.sh
 ```
 
 ## Utility folder status

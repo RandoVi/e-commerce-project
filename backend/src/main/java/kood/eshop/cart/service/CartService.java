@@ -105,6 +105,10 @@ public class CartService {
         Product product = productRepository.findById(Objects.requireNonNull(request.getProductId()))
                 .orElseThrow(() -> new RuntimeException("Product not found: " + request.getProductId()));
 
+        if (product.getQuantity() == null || product.getQuantity() <= 0) {
+            throw new RuntimeException("Product is out of stock");
+        }
+
         // Check stock availability
         if (product.getQuantity() < request.getQuantity()) {
             throw new RuntimeException("Insufficient stock. Available: " + product.getQuantity());

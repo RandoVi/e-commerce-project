@@ -349,7 +349,6 @@ function SearchResults() {
           <ProductsGrid
             products={products.content}
             viewMode={viewMode}
-            singleItemCentered={products.content.length === 1}
           />
         )}
 

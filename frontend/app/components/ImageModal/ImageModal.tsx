@@ -33,6 +33,7 @@ export default function ImageModal({ src, alt = "", onClose, width = 1200, heigh
                         priority
                     />
                 </div>
+                <div className={styles.hint} aria-hidden="true">Tip: Scroll or drag corner to resize</div>
             </div>
         </div>
     );

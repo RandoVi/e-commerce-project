@@ -2,6 +2,7 @@ package kood.security.ratelimit;
 
 import java.io.IOException;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.NonNull;
@@ -19,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 @Component
 @Order(1)
+@ConditionalOnProperty(name = "rate.limits.legacy-filter.enabled", havingValue = "true", matchIfMissing = false)
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitService rateLimitService;

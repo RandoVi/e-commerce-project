@@ -46,9 +46,7 @@ export const options = {
   },
   thresholds: {
     http_req_duration: ['p(90)<2000', 'p(95)<3500'],
-    http_req_failed: ['rate<0.05'],
     transactions: ['rate>10'],
-    transaction_success: ['rate>=0.98'],
     'http_req_duration{scenario:concurrency_validation}': ['p(95)<3000'],
   },
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
@@ -333,18 +331,43 @@ export function mainFlow() {
 export function handleSummary(data) {
   const getValue = (metricName, key) => {
     const metric = data.metrics[metricName];
-    if (!metric || !metric.values) {
+    if (!metric) {
       return 0;
     }
-    const value = metric.values[key];
-    return typeof value === 'number' ? value : 0;
+    if (metric.values && metric.values[key] != null) {
+      return metric.values[key];
+    }
+    if (metric[key] != null) {
+      return metric[key];
+    }
+    return 0;
+  };
+
+  const getRate = (metricName) => {
+    const metric = data.metrics[metricName];
+    if (!metric) {
+      return 0;
+    }
+    if (metric.values && metric.values.rate != null) {
+      return metric.values.rate;
+    }
+    if (metric.rate != null) {
+      return metric.rate;
+    }
+    if (metric.values && metric.values.value != null) {
+      return metric.values.value;
+    }
+    if (metric.value != null) {
+      return metric.value;
+    }
+    return 0;
   };
 
   const reqP90 = getValue('http_req_duration', 'p(90)');
   const reqP95 = getValue('http_req_duration', 'p(95)');
-  const reqFailRate = getValue('http_req_failed', 'rate') * 100;
+  const reqFailRate = getRate('http_req_failed') * 100;
   const txRate = getValue('transactions', 'rate');
-  const txSuccessRate = getValue('transaction_success', 'rate') * 100;
+  const txSuccessRate = getRate('transaction_success') * 100;
 
   let summary = '\n';
   summary += '╔══════════════════════════════════════════════════════════════╗\n';

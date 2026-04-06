@@ -44,8 +44,14 @@ const STATUS_ORDER: Record<string, number> = {
   PROCESSING: 0, PAID: 1, SHIPPED: 2, DELIVERED: 3, FAILED: 4, CANCELLED: 5, REFUNDED: 6,
 };
 
+const ORDER_STATUS_OPTIONS = ['ALL', 'PROCESSING', 'PAID', 'SHIPPED', 'DELIVERED', 'FAILED', 'CANCELLED', 'REFUNDED'] as const;
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortField, setSortField] = useState<SortField>('date');
@@ -65,18 +71,41 @@ export default function AdminOrdersPage() {
   const [createStatus, setCreateStatus] = useState('PAID');
   const [createSaving, setCreateSaving] = useState(false);
 
-  useEffect(() => { fetchOrders(); }, []);
+  useEffect(() => { fetchOrders(); }, [page, pageSize, statusFilter, searchTerm]);
 
   const fetchOrders = async () => {
     try {
-      const res = await fetchWithRefresh(`/api/admin/orders`);
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('size', String(pageSize));
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+
+      const res = await fetchWithRefresh(`/api/admin/orders?${params.toString()}`);
       const data = await res.json();
       setOrders(data.content || []);
+      setTotalOrders(typeof data.totalElements === 'number' ? data.totalElements : (data.content || []).length);
+      setTotalPages(typeof data.totalPages === 'number' ? Math.max(1, data.totalPages) : 1);
     } catch (error) {
       console.error('Failed to fetch orders', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const resetAndSetSearchTerm = (value: string) => {
+    setPage(0);
+    setSearchTerm(value);
+  };
+
+  const resetAndSetStatusFilter = (value: string) => {
+    setPage(0);
+    setStatusFilter(value);
+  };
+
+  const resetAndSetPageSize = (value: number) => {
+    setPage(0);
+    setPageSize(value);
   };
 
   const deleteOrder = async (id: number) => {
@@ -169,7 +198,8 @@ export default function AdminOrdersPage() {
       : <span className={styles.sortIconActive}>↓</span>;
   };
 
-  const allStatuses = Array.from(new Set(orders.map(o => o.status)));
+  const isEmptyResult = totalOrders === 0;
+  const hasPageGap = totalOrders > 0 && orders.length === 0;
 
   const displayed = orders
     .filter(o => {
@@ -211,7 +241,7 @@ export default function AdminOrdersPage() {
         <div className={styles.orderStats}>
           <div className={styles.statItem}>
             <span className={styles.statLabel}>Total Orders</span>
-            <span className={styles.statValue}>{orders.length}</span>
+            <span className={styles.statValue}>{totalOrders}</span>
           </div>
           <div className={styles.statItem}>
             <span className={styles.statLabel}>Showing</span>
@@ -221,7 +251,7 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Controls */}
-      {orders.length > 0 && (
+      {totalOrders > 0 && (
         <div className={styles.controls}>
           <div className={styles.filterGroup}>
             <label htmlFor="order-search" className={styles.filterLabel}>Search:</label>
@@ -231,7 +261,7 @@ export default function AdminOrdersPage() {
               className={styles.filterInput}
               placeholder="Order #, customer, email"
               value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
+              onChange={e => resetAndSetSearchTerm(e.target.value)}
             />
           </div>
           <div className={styles.filterGroup}>
@@ -240,127 +270,186 @@ export default function AdminOrdersPage() {
               id="order-status-filter"
               className={styles.filterSelect}
               value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
+              onChange={e => resetAndSetStatusFilter(e.target.value)}
             >
               <option value="ALL">All Statuses</option>
-              {allStatuses.map(s => (
+              {ORDER_STATUS_OPTIONS.filter(s => s !== 'ALL').map(s => (
                 <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>
               ))}
+            </select>
+          </div>
+          <div className={styles.filterGroup}>
+            <label htmlFor="order-page-size" className={styles.filterLabel}>Rows:</label>
+            <select
+              id="order-page-size"
+              className={styles.filterSelect}
+              value={pageSize}
+              onChange={e => resetAndSetPageSize(Number(e.target.value))}
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
           </div>
         </div>
       )}
 
-      {orders.length === 0 ? (
+      {isEmptyResult ? (
         <div className={styles.emptyState}>
           <div className={styles.emptyIcon}>📦</div>
           <h2 className={styles.emptyTitle}>No Orders Yet</h2>
           <p className={styles.emptyMessage}>Orders will appear here once customers place them.</p>
         </div>
-      ) : displayed.length === 0 ? (
-        <div className={styles.emptyState}>
-          <div className={styles.emptyIcon}>🔍</div>
-          <h2 className={styles.emptyTitle}>No Matching Orders</h2>
-          <p className={styles.emptyMessage}>Try a different status filter.</p>
-        </div>
       ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.orderTable}>
-            <thead>
-              <tr>
-                <th>Order #</th>
-                <th>Customer</th>
-                <th
-                  className={styles.sortableHeader}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortButton}
-                    onClick={() => handleSort('total')}
-                    aria-label={`Sort by total amount ${sortField === 'total' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+        <>
+          <div className={styles.tableWrapper}>
+            <table className={styles.orderTable}>
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Customer</th>
+                  <th
+                    className={styles.sortableHeader}
                   >
-                    Total {sortIcon('total')}
-                  </button>
-                </th>
-                <th
-                  className={styles.sortableHeader}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortButton}
-                    onClick={() => handleSort('date')}
-                    aria-label={`Sort by date ${sortField === 'date' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
-                  >
-                    Date {sortIcon('date')}
-                  </button>
-                </th>
-                <th
-                  className={styles.sortableHeader}
-                >
-                  <button
-                    type="button"
-                    className={styles.sortButton}
-                    onClick={() => handleSort('status')}
-                    aria-label={`Sort by status ${sortField === 'status' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
-                  >
-                    Status {sortIcon('status')}
-                  </button>
-                </th>
-                <th>Change Status</th>
-                <th>Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayed.map(order => (
-                <tr key={order.id} className={styles.tableRow}>
-                  <td className={styles.tableCell}>
-                    <span className={styles.orderNumber}>{order.orderNumber}</span>
-                  </td>
-                  <td className={styles.tableCell}>
-                    <div className={styles.customerInfo}>
-                      <span className={styles.customerName}>{order.customerName}</span>
-                      <span className={styles.customerEmail}>{order.customerEmail}</span>
-                    </div>
-                  </td>
-                  <td className={styles.tableCell}>
-                    <span className={styles.amount}>${order.totalAmount.toFixed(2)}</span>
-                  </td>
-                  <td className={styles.tableCell}>
-                    {new Date(order.createdAt).toLocaleDateString('en-GB', {
-                      day: '2-digit', month: 'short', year: 'numeric'
-                    })}
-                  </td>
-                  <td className={styles.tableCell}>
-                    <span className={`${styles.statusBadge} ${styles[order.status.toLowerCase()]}`}>
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className={styles.tableCell}>
-                    <select
-                      value={order.status}
-                      onChange={e => updateStatus(order.id, e.target.value)}
-                      className={styles.statusSelect}
+                    <button
+                      type="button"
+                      className={styles.sortButton}
+                      onClick={() => handleSort('total')}
+                      aria-label={`Sort by total amount ${sortField === 'total' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
                     >
-                      <option value="PROCESSING">Processing</option>
-                      <option value="PAID">Paid</option>
-                      <option value="SHIPPED">Shipped</option>
-                      <option value="DELIVERED">Delivered</option>
-                      <option value="FAILED">Failed</option>
-                      <option value="CANCELLED">Cancelled</option>
-                      <option value="REFUNDED">Refunded</option>
-                    </select>
-                  </td>
-                  <td className={styles.tableCell}>
-                    <div className={styles.actionsBox}>
-                      <button className={styles.viewBtn} onClick={() => openDetail(order)}>View</button>
-                      <button className={styles.deleteBtn} onClick={() => deleteOrder(order.id)}>Delete</button>
-                    </div>
-                  </td>
+                      Total {sortIcon('total')}
+                    </button>
+                  </th>
+                  <th
+                    className={styles.sortableHeader}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortButton}
+                      onClick={() => handleSort('date')}
+                      aria-label={`Sort by date ${sortField === 'date' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                    >
+                      Date {sortIcon('date')}
+                    </button>
+                  </th>
+                  <th
+                    className={styles.sortableHeader}
+                  >
+                    <button
+                      type="button"
+                      className={styles.sortButton}
+                      onClick={() => handleSort('status')}
+                      aria-label={`Sort by status ${sortField === 'status' && sortDir === 'asc' ? 'descending' : 'ascending'}`}
+                    >
+                      Status {sortIcon('status')}
+                    </button>
+                  </th>
+                  <th>Change Status</th>
+                  <th>Details</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {hasPageGap ? (
+                  <tr>
+                    <td className={styles.tableCell} colSpan={7}>
+                      <div className={styles.noResults}>No matching orders on this page.</div>
+                    </td>
+                  </tr>
+                ) : orders.map(order => (
+                  <tr key={order.id} className={styles.tableRow}>
+                    <td className={styles.tableCell}>
+                      <span className={styles.orderNumber}>{order.orderNumber}</span>
+                    </td>
+                    <td className={styles.tableCell}>
+                      <div className={styles.customerInfo}>
+                        <span className={styles.customerName}>{order.customerName}</span>
+                        <span className={styles.customerEmail}>{order.customerEmail}</span>
+                      </div>
+                    </td>
+                    <td className={styles.tableCell}>
+                      <span className={styles.amount}>${order.totalAmount.toFixed(2)}</span>
+                    </td>
+                    <td className={styles.tableCell}>
+                      {new Date(order.createdAt).toLocaleDateString('en-GB', {
+                        day: '2-digit', month: 'short', year: 'numeric'
+                      })}
+                    </td>
+                    <td className={styles.tableCell}>
+                      <span className={`${styles.statusBadge} ${styles[order.status.toLowerCase()]}`}>
+                        {order.status}
+                      </span>
+                    </td>
+                    <td className={styles.tableCell}>
+                      <select
+                        value={order.status}
+                        onChange={e => updateStatus(order.id, e.target.value)}
+                        className={styles.statusSelect}
+                      >
+                        <option value="PROCESSING">Processing</option>
+                        <option value="PAID">Paid</option>
+                        <option value="SHIPPED">Shipped</option>
+                        <option value="DELIVERED">Delivered</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                        <option value="REFUNDED">Refunded</option>
+                      </select>
+                    </td>
+                    <td className={styles.tableCell}>
+                      <div className={styles.actionsBox}>
+                        <button className={styles.viewBtn} onClick={() => openDetail(order)}>View</button>
+                        <button className={styles.deleteBtn} onClick={() => deleteOrder(order.id)}>Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className={styles.paginationBar}>
+            <div className={styles.paginationInfo}>
+              Showing {orders.length} of {totalOrders} orders
+            </div>
+            <div className={styles.paginationControls}>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(0)}
+                disabled={page <= 0}
+              >
+                First
+              </button>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(p => Math.max(0, p - 1))}
+                disabled={page <= 0}
+              >
+                Prev
+              </button>
+              <span className={styles.paginationCurrent}>
+                Page {Math.min(page + 1, totalPages)} of {totalPages}
+              </span>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
+                disabled={page >= totalPages - 1}
+              >
+                Next
+              </button>
+              <button
+                type="button"
+                className={styles.paginationBtn}
+                onClick={() => setPage(Math.max(0, totalPages - 1))}
+                disabled={page >= totalPages - 1}
+              >
+                Last
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Detail Modal */}

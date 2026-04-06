@@ -122,7 +122,6 @@ services:
       APP_ADMIN_CREATE_DEFAULT: "true"
       APP_ADMIN_INITIAL_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
       APP_ADMIN_TEMP_FILE_PATH: ${APP_ADMIN_TEMP_FILE_PATH:-/app/backend/superadmin_temp.txt}
-      RATE_LIMITS_ENABLED: ${RATE_LIMITS_ENABLED:-true}
     ports:
       - "8080:8080"
     depends_on:

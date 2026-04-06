@@ -42,6 +42,11 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain) throws ServletException, IOException {
 
+        if (!rateLimitingService.isEnabled()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         // Skip rate limiting for static resources and health checks
         String path = request.getRequestURI();
         if (shouldSkipRateLimit(path)) {

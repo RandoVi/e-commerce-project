@@ -2,9 +2,12 @@ package kood.util;
 
 import java.time.Instant;
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
@@ -35,6 +38,11 @@ import kood.security.util.enums.TwoFactorStatus;
 
 @Component
 public class DataInitializer {
+
+        private static final int MIN_OUT_OF_STOCK_PRODUCTS = 4;
+        private static final int MAX_OUT_OF_STOCK_PRODUCTS = 7;
+
+        private final Random seedRandom = new Random();
 
         @Autowired
         private ProductCategoryRepository categoryRepository;
@@ -1055,6 +1063,9 @@ public class DataInitializer {
                                         new Dimensions(15, 10, 5, "cm"));
 
                         System.out.println("   ✓ 120 Products created");
+
+                        markRandomProductsOutOfStock();
+
                         System.out.println("✅ Camping/outdoors shop database seeded successfully!");
                         seedReviews();
                 } else {
@@ -1091,6 +1102,7 @@ public class DataInitializer {
                                                 "Good hiking boots, but sizing runs small.");
                                 review2.setAnonymous(true);
                                 reviewRepository.save(review2);
+                                refreshProductReviewStats(moab3.getId());
                         } else {
                                 System.out.println(
                                                 "   ⚠️ Could not seed review for Moab 3 Mid Waterproof: product or user missing");
@@ -1106,17 +1118,21 @@ public class DataInitializer {
                         List<String> imageUrls, Double rating, Integer reviewCount,
                         ProductBrand brand, ProductCategory category, Set<ProductType> types,
                         Weight weight, Dimensions dimensions) {
-                Product product = new Product(name, Instant.now());
+                Instant now = Instant.now();
+                Product product = new Product(name, now);
                 product.setDescription(description);
                 product.setPrice(BigDecimal.valueOf(price));
                 product.setQuantity(quantity);
-                product.setRating(rating);
-                product.setReviewCount(reviewCount);
+                product.setReservedQuantity(0);
+                product.setRating(0.0);
+                product.setReviewCount(0);
                 product.setProductBrand(brand);
                 product.setProductCategory(category);
                 product.setProductTypes(new HashSet<>(types));
                 product.setWeight(weight);
                 product.setDimensions(dimensions);
+                product.setCreatedAt(now);
+                product.setSku(generateUniqueSeedSku(name, brand, category));
 
                 // Create and associate images before saving
                 List<ProductImage> images = new ArrayList<>();
@@ -1128,6 +1144,89 @@ public class DataInitializer {
                 product.setImages(images);
 
                 return productRepository.save(product);
+        }
+
+        private void refreshProductReviewStats(Long productId) {
+                Product product = productRepository.findById(productId).orElse(null);
+                if (product == null) {
+                        return;
+                }
+
+                Double avgRating = reviewRepository.calculateAverageRating(productId);
+                Long reviewCount = reviewRepository.countApprovedByProductId(productId);
+
+                product.setRating(avgRating != null ? avgRating : 0.0);
+                product.setReviewCount(reviewCount != null ? reviewCount.intValue() : 0);
+                productRepository.save(product);
+        }
+
+        private String generateUniqueSeedSku(String name, ProductBrand brand, ProductCategory category) {
+                String categoryPrefix = category != null ? toSkuToken(category.getName()) : "GEN";
+                String brandPrefix = brand != null ? toSkuToken(brand.getName()) : "BRAND";
+                String nameToken = toSkuToken(name);
+
+                if (categoryPrefix.length() > 4) {
+                        categoryPrefix = categoryPrefix.substring(0, 4);
+                }
+                if (brandPrefix.length() > 4) {
+                        brandPrefix = brandPrefix.substring(0, 4);
+                }
+                if (nameToken.length() > 28) {
+                        nameToken = nameToken.substring(0, 28);
+                }
+
+                String baseSku = categoryPrefix + "-" + brandPrefix + "-" + nameToken;
+                String skuCandidate = baseSku;
+                int suffix = 2;
+
+                while (productRepository.findBySkuIgnoreCase(skuCandidate).isPresent()) {
+                        skuCandidate = baseSku + "-" + suffix;
+                        suffix++;
+                }
+
+                return skuCandidate;
+        }
+
+        private String toSkuToken(String input) {
+                if (input == null || input.isBlank()) {
+                        return "ITEM";
+                }
+
+                String ascii = Normalizer.normalize(input, Normalizer.Form.NFD)
+                                .replaceAll("\\p{M}+", "");
+
+                String cleaned = ascii.toUpperCase(Locale.ROOT)
+                                .replaceAll("[^A-Z0-9]+", "-")
+                                .replaceAll("^-+|-+$", "")
+                                .replaceAll("-+", "-");
+
+                return cleaned.isBlank() ? "ITEM" : cleaned;
+        }
+
+        private void markRandomProductsOutOfStock() {
+                List<Product> products = new ArrayList<>(productRepository.findAll());
+                if (products.isEmpty()) {
+                        return;
+                }
+
+                int upperBound = Math.min(MAX_OUT_OF_STOCK_PRODUCTS, products.size());
+                int lowerBound = Math.min(MIN_OUT_OF_STOCK_PRODUCTS, upperBound);
+                int targetCount = lowerBound == upperBound
+                                ? lowerBound
+                                : lowerBound + seedRandom.nextInt(upperBound - lowerBound + 1);
+
+                Collections.shuffle(products, seedRandom);
+                List<Product> outOfStockProducts = products.subList(0, targetCount);
+
+                List<String> names = new ArrayList<>();
+                for (Product product : outOfStockProducts) {
+                        product.setQuantity(0);
+                        names.add(product.getName());
+                }
+
+                productRepository.saveAll(outOfStockProducts);
+                System.out.println("   ⚠️ Marked " + targetCount + " products as out of stock: "
+                                + String.join(", ", names));
         }
 
         private void seedUsers() {
@@ -1179,8 +1278,7 @@ public class DataInitializer {
                                         "Uusimaa",
                                         "00100",
                                         "FI",
-                                        "+358401234567"
-                        );
+                                        "+358401234567");
                         user.setShippingAddress(shipping);
                         user.setBillingAddress(billing);
 

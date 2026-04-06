@@ -48,6 +48,9 @@ public class RateLimitingService {
     @Value("${rate-limit.cleanup-interval-ms:300000}")
     private long cleanupIntervalMs;
 
+    @Value("${rate.limits.enabled:true}")
+    private boolean enabled;
+
     private final ConcurrentHashMap<String, TokenBucket> buckets = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
 
@@ -75,6 +78,10 @@ public class RateLimitingService {
         }
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
     /**
      * Check if user is allowed to make a request
      * 
@@ -84,6 +91,10 @@ public class RateLimitingService {
      * @return true if request is allowed, false if rate limited
      */
     public boolean allowRequest(String userId, String ipAddress, UserTier userTier) {
+        if (!enabled) {
+            return true;
+        }
+
         String key = getKey(userId, ipAddress);
 
         TokenBucket bucket = buckets.computeIfAbsent(key, k -> createBucketForTier(userTier));
@@ -108,6 +119,10 @@ public class RateLimitingService {
      * @return Number of remaining tokens
      */
     public int getRemainingTokens(String userId, String ipAddress) {
+        if (!enabled) {
+            return Integer.MAX_VALUE;
+        }
+
         String key = getKey(userId, ipAddress);
         TokenBucket bucket = buckets.get(key);
         return bucket != null ? bucket.getTokens() : -1;

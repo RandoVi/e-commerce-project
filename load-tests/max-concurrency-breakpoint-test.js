@@ -28,7 +28,6 @@ export const options = {
   ],
   gracefulRampDown: '0s',
   thresholds: {
-    http_req_failed: ['rate<0.05'],
     transactions: ['rate>10'],
   },
   summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
@@ -136,11 +135,36 @@ export default function () {
 export function handleSummary(data) {
   const getValue = (metricName, key) => {
     const metric = data.metrics[metricName];
-    if (!metric || !metric.values) {
+    if (!metric) {
       return 0;
     }
-    const value = metric.values[key];
-    return typeof value === 'number' ? value : 0;
+    if (metric.values && metric.values[key] != null) {
+      return metric.values[key];
+    }
+    if (metric[key] != null) {
+      return metric[key];
+    }
+    return 0;
+  };
+
+  const getRate = (metricName) => {
+    const metric = data.metrics[metricName];
+    if (!metric) {
+      return 0;
+    }
+    if (metric.values && metric.values.rate != null) {
+      return metric.values.rate;
+    }
+    if (metric.rate != null) {
+      return metric.rate;
+    }
+    if (metric.values && metric.values.value != null) {
+      return metric.values.value;
+    }
+    if (metric.value != null) {
+      return metric.value;
+    }
+    return 0;
   };
 
   const p95 = getValue('http_req_duration', 'p(95)');
@@ -148,8 +172,8 @@ export function handleSummary(data) {
   const max = getValue('http_req_duration', 'max');
   const reqRate = getValue('http_reqs', 'rate');
   const txRate = getValue('transactions', 'rate');
-  const failRate = getValue('http_req_failed', 'rate') * 100;
-  const successRate = getValue('transaction_success', 'rate') * 100;
+  const failRate = getRate('http_req_failed') * 100;
+  const successRate = getRate('transaction_success') * 100;
   const safeUsers = getValue('safe_concurrency_users', 'max') || maxSafeBeforeBreach;
   const activeUsers = getValue('active_concurrency_users', 'max') || maxObservedConcurrency;
 

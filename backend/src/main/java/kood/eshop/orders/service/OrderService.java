@@ -2,7 +2,6 @@ package kood.eshop.orders.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -94,97 +93,10 @@ public class OrderService {
     public CheckoutResponse initiateCheckout(CheckoutRequest request, Long userId) throws StripeException {
         logger.info("[CHECKOUT] Starting checkout for cart: {}", request.getCartId());
 
-        Cart cart = cartRepository.findByIdWithItems(request.getCartId())
-                .orElseThrow(() -> new RuntimeException("Cart not found"));
-
-        if (cart.isEmpty()) {
-            throw new RuntimeException("Cannot checkout empty cart");
-        }
-
-        // Check for recent orders with processing payment intents to prevent duplicates
-        // This handles cases where checkout is called multiple times for the same
-        // session
-        List<Order> processingOrders = orderRepository.findByStatus(OrderStatus.PROCESSING);
-
-        for (Order existingOrder : processingOrders) {
-            if (existingOrder.getPaymentIntentId() != null) {
-                // Only reuse if order was created very recently (within last 5 minutes)
-                long minutesSinceCreation = ChronoUnit.MINUTES
-                        .between(existingOrder.getCreatedAt(), Instant.now());
-
-                if (minutesSinceCreation <= 5) {
-                    logger.info("[CHECKOUT] Found existing recent order {} with payment intent {}, reusing it",
-                            existingOrder.getOrderNumber(), existingOrder.getPaymentIntentId());
-
-                    try {
-                        PaymentIntent paymentIntent = stripePaymentService.retrievePaymentIntent(
-                                existingOrder.getPaymentIntentId());
-
-                        // If payment intent is still in requires_payment_method, return it
-                        if ("requires_payment_method".equals(paymentIntent.getStatus())) {
-                            return new CheckoutResponse(
-                                    toDTO(existingOrder),
-                                    paymentIntent.getClientSecret(),
-                                    paymentIntent.getId());
-                        }
-                    } catch (StripeException e) {
-                        logger.warn("[CHECKOUT] Failed to retrieve existing payment intent, will create new one", e);
-                    }
-                }
-            }
-        }
-
-        // Validate stock availability
-        validateStock(cart);
-
         logger.info("Accepting pre-validated shipping address from frontend");
         if (!request.isSameAsShipping()) {
             logger.info("Accepting pre-validated billing address from frontend");
         }
-
-        // Create order
-        Order order = new Order();
-        order.setOrderNumber(generateOrderNumber());
-
-        // Set user or guest email
-        String customerEmail;
-        if (userId != null) {
-            UserInfo user = userRepository.findById(userId)
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-            order.setUser(user);
-            customerEmail = user.getEmail();
-        } else {
-            order.setGuestEmail(request.getGuestEmail());
-            customerEmail = request.getGuestEmail();
-        }
-
-        // Set shipping address
-        order.setShippingAddress(request.getShippingAddress());
-
-        // Set billing address
-        ShippingAddress billingAddress = request.isSameAsShipping()
-                ? request.getShippingAddress()
-                : request.getBillingAddress();
-        order.setBillingAddress(billingAddress);
-
-        order.setCustomerNotes(request.getCustomerNotes());
-
-        // Convert cart items to order items
-        for (CartItem cartItem : cart.getItems()) {
-            OrderItem orderItem = new OrderItem(cartItem.getProduct(), cartItem.getQuantity());
-            order.addItem(orderItem);
-        }
-
-        // Calculate shipping and tax
-        BigDecimal flatShipping = BigDecimal.valueOf(5);
-        BigDecimal subtotal = order.getItems().stream()
-                .map(OrderItem::getLineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal tax = subtotal.multiply(BigDecimal.valueOf(0.10));
-        order.setShippingCost(flatShipping);
-        order.setTaxAmount(tax);
-
-        order.recalculateTotals();
 
         // Persist order and reserve stock in a transaction
         Order savedOrder = createOrderAndReserve(request, userId);
@@ -202,6 +114,9 @@ public class OrderService {
             String customerName = savedOrder.getUser() != null ? savedOrder.getUser().getName()
                     : (savedOrder.getShippingAddress() != null ? savedOrder.getShippingAddress().firstName() + " "
                             + savedOrder.getShippingAddress().lastName() : "Guest");
+            String customerEmail = savedOrder.getUser() != null
+                    ? savedOrder.getUser().getEmail()
+                    : savedOrder.getGuestEmail();
             OrderEvent orderCreatedEvent = OrderEvent.created(
                     savedOrder.getId(),
                     savedOrder.getOrderNumber(),
