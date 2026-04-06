@@ -82,7 +82,7 @@
 }
 
 .image {
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .imageButton {
@@ -419,9 +419,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 400px;
+  min-height: 60vh;
+  width: 100%;
   text-align: center;
   padding: 2rem;
+}
+
+.errorContainer > * {
+  max-width: 720px;
+  width: 100%;
 }
 
 .loadingSpinner {
@@ -443,11 +449,13 @@
 .errorContainer h2 {
   color: #ef4444;
   margin: 0 0 0.5rem;
+  font-size: clamp(1.25rem, 3vw, 2rem);
 }
 
 .errorContainer p {
   color: #6b7280;
   margin: 0 0 1.5rem;
+  font-size: clamp(1rem, 2.8vw, 1.125rem);
 }
 
 .backLink {

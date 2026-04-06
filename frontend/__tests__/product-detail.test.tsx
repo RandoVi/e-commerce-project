@@ -296,6 +296,26 @@ describe('ProductDetailPage', () => {
         });
     });
 
+    it('should render zero rating with placeholder stars', async () => {
+        (productService.default as jest.Mock).mockResolvedValue({
+            ...mockProduct,
+            rating: 0,
+            reviewCount: 0,
+        });
+        (productService.fetchProductDataById as jest.Mock).mockResolvedValue({
+            ...mockProduct,
+            rating: 0,
+            reviewCount: 0,
+        });
+
+        renderWithSuspense(<ProductDetailPage params={{ id: '1' } as any} />);
+
+        await waitFor(() => {
+            expect(screen.getByText('☆☆☆☆☆')).toBeInTheDocument();
+            expect(screen.getByText('0.0')).toBeInTheDocument();
+        });
+    });
+
     it('should display customer reviews', async () => {
         renderWithSuspense(<ProductDetailPage params={{ id: '1' } as any} />);
 

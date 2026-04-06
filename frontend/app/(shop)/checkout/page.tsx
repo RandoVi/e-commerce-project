@@ -4,8 +4,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import styles from "./checkout.module.css";
+import ProductImage from "../../components/ProductImage/ProductImage";
 import { getCart, Cart, clearCart } from "../../services/cartService";
 import { validateAddress, validateCard, submitOrder } from "../../services/checkoutService";
 import { getAccount } from "../../services/accountService";
@@ -1516,7 +1516,7 @@ export default function CheckoutPage() {
                     {orderDetails.items && orderDetails.items.map((item: any) => (
                       <div key={item.id} className={styles.cartItem}>
                         {item.imageUrl && (
-                          <Image src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
+                          <ProductImage src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
                         )}
                         <div className={styles.itemInfo}>
                           <span className={styles.itemName}>{item.productName}</span>
@@ -1552,7 +1552,7 @@ export default function CheckoutPage() {
                     <div key={item.id} className={styles.cartItem}>
                       <div className={styles.itemImageContainer}>
                         {item.imageUrl && (
-                          <Image src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
+                          <ProductImage src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
                         )}
                       </div>
                       <div className={styles.itemInfo}>
@@ -1586,7 +1586,7 @@ export default function CheckoutPage() {
               {orderDetails.items?.map((item: any) => (
                 <div key={item.id} className={styles.cartItem}>
                   {item.imageUrl && (
-                    <Image src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
+                    <ProductImage src={item.imageUrl} alt={item.productName} width={60} height={60} loading="eager" className={styles.itemImage} />
                   )}
                   <div className={styles.itemInfo}>
                     <span className={styles.itemName}>{item.productName}</span>

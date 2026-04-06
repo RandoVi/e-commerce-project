@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRecommendations, RecommendedProduct } from '../../hooks/useRecommendations';
 import { useAddToCart } from '../../hooks/useAddToCart';
 import styles from './ProductRecommendations.module.css';
+import ProductImage from '../ProductImage/ProductImage';
 
 /**
  * ProductRecommendations Props
@@ -160,7 +160,7 @@ export const ProductRecommendations: React.FC<ProductRecommendationsProps> = ({
                             <div className={styles.card}>
                                 {/* Product Image */}
                                 <div className={styles.imageContainer}>
-                                    <Image
+                                    <ProductImage
                                         src={product.imageUrl}
                                         alt={product.name}
                                         className={styles.image}
@@ -180,13 +180,13 @@ export const ProductRecommendations: React.FC<ProductRecommendationsProps> = ({
                                     <h4 className={styles.productName}>{product.name}</h4>
 
                                     {/* Rating */}
-                                    {product.rating && (
+                                    {product.rating != null && (
                                         <div className={styles.ratingContainer}>
                                             <div className={styles.stars}>
                                                 {renderStars(product.rating)}
                                             </div>
                                             <span className={styles.ratingValue}>
-                                                {product.rating.toFixed(1)}
+                                                {typeof product.rating === 'number' ? product.rating.toFixed(1) : ''}
                                             </span>
                                             {product.reviewCount && product.reviewCount > 0 && (
                                                 <span className={styles.reviewCount}>

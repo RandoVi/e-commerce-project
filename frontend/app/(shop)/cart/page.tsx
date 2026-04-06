@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import styles from "./cart.module.css";
+import ProductImage from "../../components/ProductImage/ProductImage";
 import {
   getCart,
   updateCartItemQuantity,
@@ -148,7 +148,7 @@ export default function CartPage() {
                   <td className={styles.productCell}>
                     <div className={styles.productInfo}>
                       {item.imageUrl && (
-                        <Image
+                        <ProductImage
                           src={item.imageUrl}
                           alt={item.productName}
                           className={styles.productThumbnail}

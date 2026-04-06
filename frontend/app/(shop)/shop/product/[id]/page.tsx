@@ -125,6 +125,10 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
     );
   }
 
+  const normalizedRating = typeof product.rating === "number" && Number.isFinite(product.rating)
+    ? Math.max(0, Math.min(5, product.rating))
+    : 0;
+
   return (
     <div className={styles.container}>
       {/* Breadcrumb */}
@@ -193,14 +197,12 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
 
           <h1 className={styles.name}>{product.name}</h1>
 
-          {product.rating !== undefined && (
-            <div className={styles.rating}>
-              <span className={styles.stars}>{renderStars(product.rating)}</span>
-              <span className={styles.ratingSummary}>
-                {product.rating.toFixed(1)}{displayReviewCount > 0 ? ` (${displayReviewCount} reviews)` : ''}
-              </span>
-            </div>
-          )}
+          <div className={styles.rating}>
+            <span className={styles.stars}>{renderStars(normalizedRating)}</span>
+            <span className={styles.ratingSummary}>
+              {normalizedRating.toFixed(1)}{displayReviewCount > 0 ? ` (${displayReviewCount} reviews)` : ''}
+            </span>
+          </div>
 
           <div className={styles.priceSection}>
             <span className={styles.price}>${product.price?.toFixed(2)}</span>

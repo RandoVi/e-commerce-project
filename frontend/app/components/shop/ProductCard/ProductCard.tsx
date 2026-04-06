@@ -101,7 +101,7 @@ export default function ProductCard({ product }: { product: FetchProductDTO }) {
         {product.rating !== undefined && product.rating !== null && (
           <div className={styles.rating}>
             {renderStars(product.rating)}
-            <span className={styles.ratingValue}>{product.rating.toFixed(1)}</span>
+            <span className={styles.ratingValue}>{typeof product.rating === "number" ? product.rating.toFixed(1) : ""}</span>
             {product.reviewCount !== undefined && product.reviewCount > 0 && (
               <span className={styles.reviewCount}>(
                 {product.reviewCount} {product.reviewCount === 1 ? 'review' : 'reviews'}

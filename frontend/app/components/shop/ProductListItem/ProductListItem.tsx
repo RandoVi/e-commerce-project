@@ -73,10 +73,10 @@ export default function ProductListItem({ product }: Props) {
           {product.productTypeNames && product.productTypeNames.length > 0 && (
             <span className={styles.types}>{product.productTypeNames.slice(0, 2).join(", ")}{product.productTypeNames.length > 2 && "..."}</span>
           )}
-          {product.rating !== undefined && (
+          {product.rating != null && (
             <span className={styles.rating}>
               {renderStars(product.rating)}
-              <span className={styles.ratingValue}>{product.rating.toFixed(1)}</span>
+              <span className={styles.ratingValue}>{typeof product.rating === "number" ? product.rating.toFixed(1) : ""}</span>
               {product.reviewCount !== undefined && product.reviewCount > 0 && (
                 <span className={styles.reviewCount}>({product.reviewCount})</span>
               )}

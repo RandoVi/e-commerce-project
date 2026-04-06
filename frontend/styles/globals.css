@@ -233,17 +233,25 @@ p {
 }
 
 .notFoundContainer {
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
   padding: 2rem;
   color: #999;
+  text-align: center;
+}
+.notFoundContainer > div {
+  max-width: 720px;
+  width: 100%;
 }
 .heading {
-  font-size: 2rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
   font-weight: 700;
   margin-bottom: 1rem;
 }
 .description {
-  font-size: 1.2rem;
+  font-size: clamp(1rem, 2.6vw, 1.2rem);
   margin-bottom: 2rem;
   color: #555;
 }

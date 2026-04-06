@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import styles from './order-confirmation.module.css';
-import Image from 'next/image';
 import { fetchOrderByNumber } from '../../../services/orderService';
 import { fetchWithRefresh } from '../../../services/fetchWithRefresh';
+import ProductImage from '../../../components/ProductImage/ProductImage';
 
 interface OrderItem {
     id: number;
@@ -160,7 +160,7 @@ export default function OrderConfirmationPage() {
                         {order.items.map((item) => (
                             <div key={item.id} className={styles['item-row']}>
                                 {item.imageUrl && (
-                                    <Image src={item.imageUrl} alt={item.productName} width={40} height={40} style={{ objectFit: 'cover', marginRight: 8, borderRadius: 4 }} />
+                                    <ProductImage src={item.imageUrl} alt={item.productName} width={40} height={40} style={{ objectFit: 'cover', marginRight: 8, borderRadius: 4 }} />
                                 )}
                                 <span className={styles['item-name']}>{item.productName} (x{item.quantity})</span>
                                 <span className={styles['item-price']}>${item.lineTotal.toFixed(2)}</span>

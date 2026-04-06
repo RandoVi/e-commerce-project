@@ -1,10 +1,10 @@
 "use client";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
-import Image from 'next/image';
 import { fetchWithRefresh } from "../../../services/fetchWithRefresh";
 import { OrdersListSkeleton } from "../../../components/SkeletonLoader/SkeletonLoader";
 import styles from "./orders.module.css";
+import ProductImage from "../../../components/ProductImage/ProductImage";
 
 interface OrderItem {
   id: number;
@@ -270,7 +270,7 @@ export default function OrdersPage() {
                                       {order.items.map(item => (
                                         <div key={item.id} className={styles.detailItem}>
                                           {item.imageUrl && (
-                                            <Image
+                                            <ProductImage
                                               src={item.imageUrl}
                                               alt={item.productName}
                                               className={styles.detailItemImg}
