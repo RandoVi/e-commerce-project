@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,6 +45,11 @@ import kood.eshop.upload.service.FileUploadService;
 @Service
 public class BulkUploadWithFilesService {
 
+    private enum ImageMappingMode {
+        FILENAME,
+        ORDER
+    }
+
     @Autowired
     private FileUploadService fileUploadService;
 
@@ -70,7 +76,26 @@ public class BulkUploadWithFilesService {
             "featured-products" }, allEntries = true)
     public BulkUploadResult bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles)
             throws IOException {
+        return bulkUploadJsonWithFiles(productsJson, imageFiles, "filename", null);
+    }
+
+    @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
+    public BulkUploadResult bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles,
+            String imageMappingMode)
+            throws IOException {
+        return bulkUploadJsonWithFiles(productsJson, imageFiles, imageMappingMode, null);
+    }
+
+    @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
+    public BulkUploadResult bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles,
+            String imageMappingMode, String orderImageCounts)
+            throws IOException {
         Map<String, String> filenameToUrlMap = new HashMap<>();
+        ImageMappingMode mappingMode = parseMappingMode(imageMappingMode);
 
         try {
             // Step 1: Upload all image files
@@ -78,6 +103,11 @@ public class BulkUploadWithFilesService {
 
             // Step 2: Parse JSON product data (lenient per-row parsing)
             List<BulkProductUploadRow> products = parseJsonContent(productsJson);
+
+            if (mappingMode == ImageMappingMode.ORDER && imageFiles != null && !imageFiles.isEmpty()) {
+                List<Integer> imageCounts = parseOrderImageCounts(orderImageCounts);
+                applyOrderImageMapping(products, imageFiles, imageCounts);
+            }
 
             if (products == null || products.isEmpty()) {
                 return new BulkUploadResult(0, 0, 0, new ArrayList<>());
@@ -185,7 +215,26 @@ public class BulkUploadWithFilesService {
             "featured-products" }, allEntries = true)
     public BulkUploadResult bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles)
             throws IOException {
+        return bulkUploadCsvWithFiles(csvFile, imageFiles, "filename", null);
+    }
+
+    @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
+    public BulkUploadResult bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles,
+            String imageMappingMode)
+            throws IOException {
+        return bulkUploadCsvWithFiles(csvFile, imageFiles, imageMappingMode, null);
+    }
+
+    @Transactional
+    @CacheEvict(value = { "admin-products", "products", "product", "product-search",
+            "featured-products" }, allEntries = true)
+    public BulkUploadResult bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles,
+            String imageMappingMode, String orderImageCounts)
+            throws IOException {
         Map<String, String> filenameToUrlMap = new HashMap<>();
+        ImageMappingMode mappingMode = parseMappingMode(imageMappingMode);
 
         try {
             // Step 1: Upload all image files
@@ -194,6 +243,11 @@ public class BulkUploadWithFilesService {
             // Step 2: Parse CSV product data
             String csvContent = new String(csvFile.getBytes());
             List<BulkProductUploadRow> products = parseCsvContent(csvContent);
+
+            if (mappingMode == ImageMappingMode.ORDER && imageFiles != null && !imageFiles.isEmpty()) {
+                List<Integer> imageCounts = parseOrderImageCounts(orderImageCounts);
+                applyOrderImageMapping(products, imageFiles, imageCounts);
+            }
 
             if (products == null || products.isEmpty()) {
                 return new BulkUploadResult(0, 0, 0, new ArrayList<>());
@@ -217,7 +271,7 @@ public class BulkUploadWithFilesService {
      * Upload image files and map filenames to URLs
      */
     private Map<String, String> uploadImageFiles(List<MultipartFile> imageFiles) throws IOException {
-        Map<String, String> filenameToUrlMap = new HashMap<>();
+        Map<String, String> filenameToUrlMap = new LinkedHashMap<>();
         List<String> uploadedUrls = new ArrayList<>();
 
         if (imageFiles == null || imageFiles.isEmpty()) {
@@ -240,6 +294,93 @@ public class BulkUploadWithFilesService {
         } catch (IOException | RuntimeException e) {
             rollbackUploadedFiles(uploadedUrls);
             throw e;
+        }
+    }
+
+    private ImageMappingMode parseMappingMode(String value) {
+        if (value == null || value.isBlank()) {
+            return ImageMappingMode.FILENAME;
+        }
+        if ("order".equalsIgnoreCase(value.trim())) {
+            return ImageMappingMode.ORDER;
+        }
+        if ("filename".equalsIgnoreCase(value.trim())) {
+            return ImageMappingMode.FILENAME;
+        }
+        throw new IllegalArgumentException("Unsupported imageMappingMode: " + value);
+    }
+
+    private List<Integer> parseOrderImageCounts(String orderImageCounts) throws IOException {
+        if (orderImageCounts == null || orderImageCounts.isBlank()) {
+            return List.of();
+        }
+
+        com.fasterxml.jackson.databind.JsonNode parsed = objectMapper.readTree(orderImageCounts);
+        if (!parsed.isArray()) {
+            throw new IllegalArgumentException("orderImageCounts must be a JSON array of integers");
+        }
+
+        List<Integer> counts = new ArrayList<>();
+        for (com.fasterxml.jackson.databind.JsonNode node : parsed) {
+            if (!node.canConvertToInt()) {
+                throw new IllegalArgumentException("orderImageCounts must contain integers only");
+            }
+            int value = node.asInt();
+            if (value < 0) {
+                throw new IllegalArgumentException("orderImageCounts values must be zero or positive");
+            }
+            counts.add(value);
+        }
+
+        return counts;
+    }
+
+    private void applyOrderImageMapping(List<BulkProductUploadRow> products, List<MultipartFile> imageFiles,
+            List<Integer> orderImageCounts) {
+        if (products == null || products.isEmpty()) {
+            return;
+        }
+        if (imageFiles == null || imageFiles.isEmpty()) {
+            return;
+        }
+
+        if (orderImageCounts == null || orderImageCounts.isEmpty()) {
+            int max = Math.min(products.size(), imageFiles.size());
+            for (int index = 0; index < max; index++) {
+                MultipartFile imageFile = imageFiles.get(index);
+                String filename = imageFile.getOriginalFilename();
+                if (filename == null || filename.isBlank()) {
+                    continue;
+                }
+                products.get(index).setImageFilenames(List.of(filename));
+            }
+            return;
+        }
+
+        if (orderImageCounts.size() > products.size()) {
+            throw new IllegalArgumentException("orderImageCounts has more entries than product rows");
+        }
+
+        int requestedTotal = orderImageCounts.stream().mapToInt(Integer::intValue).sum();
+        if (requestedTotal > imageFiles.size()) {
+            throw new IllegalArgumentException("orderImageCounts requests more images than uploaded files");
+        }
+        if (requestedTotal < imageFiles.size()) {
+            throw new IllegalArgumentException("Some uploaded images are unassigned; adjust orderImageCounts");
+        }
+
+        int imagePointer = 0;
+        for (int rowIndex = 0; rowIndex < products.size(); rowIndex++) {
+            int countForRow = rowIndex < orderImageCounts.size() ? orderImageCounts.get(rowIndex) : 0;
+            List<String> filenames = new ArrayList<>();
+            for (int imageIndex = 0; imageIndex < countForRow && imagePointer < imageFiles.size(); imageIndex++) {
+                String filename = imageFiles.get(imagePointer).getOriginalFilename();
+                imagePointer++;
+                if (filename != null && !filename.isBlank()) {
+                    filenames.add(filename);
+                }
+            }
+            products.get(rowIndex).setImageFilenames(filenames);
         }
     }
 
@@ -546,6 +687,9 @@ public class BulkUploadWithFilesService {
         Product product = new Product();
         product.setName(row.getName());
         product.setDescription(row.getDescription());
+        if (row.getPrice() == null || row.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Price is required and must be greater than 0");
+        }
         product.setPrice(row.getPrice());
         product.setQuantity(row.getQuantity());
         product.setSku(row.getSku());

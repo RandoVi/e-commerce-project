@@ -28,4 +28,6 @@ public interface ReviewVoteRepository extends JpaRepository<ReviewVote, Long> {
      * Delete user's vote on a review
      */
     void deleteByReviewIdAndUserId(Long reviewId, Long userId);
+
+    long deleteByReviewProductId(Long productId);
 }

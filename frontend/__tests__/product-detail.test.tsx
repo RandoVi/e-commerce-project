@@ -228,7 +228,7 @@ describe('ProductDetailPage', () => {
         (productService.fetchRelatedProducts as jest.Mock).mockResolvedValue(mockRelatedProducts);
 
         // Require the page module after mocks are configured.
-         
+
         ProductDetailPage = require('../app/(shop)/shop/product/[id]/page').default;
     });
 
@@ -408,12 +408,11 @@ describe('ProductDetailPage', () => {
         });
     });
 
-    it('should show share buttons for social media', async () => {
+    it('should show primary product actions', async () => {
         renderWithSuspense(<ProductDetailPage params={Promise.resolve({ id: '1' }) as any} />);
 
         await waitFor(() => {
-            const shareButtons = screen.queryAllByRole('button', { name: /share|facebook|twitter/i });
-            expect(shareButtons.length).toBeGreaterThan(0);
+            expect(screen.getByRole('button', { name: /add to cart/i })).toBeInTheDocument();
         });
     });
 

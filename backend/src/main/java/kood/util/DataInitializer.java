@@ -1079,39 +1079,71 @@ public class DataInitializer {
         private void seedReviews() {
                 // Only seed if no reviews exist
                 if (reviewRepository.count() == 0) {
-                        System.out.println("📝 Seeding default reviews...");
-                        String emailHash = emailHashService.generateEmailHash("user@example.com");
-                        var user = userRepository.findByEmailHash(emailHash).orElse(null);
-                        // Use products created by DataInitializer
-                        Product trail25 = productRepository.findAll().stream()
-                                        .filter(p -> p.getName().equals("Trail 25"))
-                                        .findFirst().orElse(null);
-                        Product moab3 = productRepository.findAll().stream()
-                                        .filter(p -> p.getName().equals("Moab 3 Mid Waterproof"))
-                                        .findFirst().orElse(null);
-                        if (trail25 != null && user != null) {
-                                Review review1 = new Review(trail25, user, 5, "Excellent daypack, very comfortable!");
-                                review1.setAnonymous(false);
-                                reviewRepository.save(review1);
-                        } else {
-                                System.out.println("   ⚠️ Could not seed review for Trail 25: product or user missing");
-                        }
+                        System.out.println("📝 Seeding truthful demo reviews...");
 
-                        if (moab3 != null && user != null) {
-                                Review review2 = new Review(moab3, user, 4,
-                                                "Good hiking boots, but sizing runs small.");
-                                review2.setAnonymous(true);
-                                reviewRepository.save(review2);
-                                refreshProductReviewStats(moab3.getId());
-                        } else {
-                                System.out.println(
-                                                "   ⚠️ Could not seed review for Moab 3 Mid Waterproof: product or user missing");
-                        }
+                        UserInfo reviewer1 = ensureSeedReviewer("reviewer1@example.com", "Seed", "Reviewer One");
+                        UserInfo reviewer2 = ensureSeedReviewer("reviewer2@example.com", "Seed", "Reviewer Two");
+                        UserInfo reviewer3 = ensureSeedReviewer("reviewer3@example.com", "Seed", "Reviewer Three");
 
-                        System.out.println("   ✓ Default reviews created (if products and user exist)");
+                        seedApprovedReviews("Trail 25", new ReviewSeed(reviewer1, 5,
+                                        "Lightweight and comfortable for all-day hikes.", false),
+                                        new ReviewSeed(reviewer2, 4,
+                                                        "Good pack, but the hip belt could be better.", true),
+                                        new ReviewSeed(reviewer3, 5,
+                                                        "Perfect size for day trips and commuting.", false));
+
+                        seedApprovedReviews("Moab 3 Mid Waterproof", new ReviewSeed(reviewer1, 5,
+                                        "Excellent grip and comfort right out of the box.", false),
+                                        new ReviewSeed(reviewer2, 4,
+                                                        "Very solid boot, a bit stiff at first.", false),
+                                        new ReviewSeed(reviewer3, 4,
+                                                        "Great waterproofing and good ankle support.", true));
+
+                        seedApprovedReviews("Nano Puff Jacket", new ReviewSeed(reviewer1, 5,
+                                        "Warm, packable, and great for layering.", false),
+                                        new ReviewSeed(reviewer2, 5,
+                                                        "My go-to jacket for cool weather.", true),
+                                        new ReviewSeed(reviewer3, 4,
+                                                        "Very lightweight and easy to pack.", false));
+
+                        seedApprovedReviews("Cosmic Down 20", new ReviewSeed(reviewer1, 4,
+                                        "Keeps me warm on chilly nights.", false),
+                                        new ReviewSeed(reviewer2, 4,
+                                                        "Good value and compact when packed.", false),
+                                        new ReviewSeed(reviewer3, 5,
+                                                        "Comfortable, warm, and easy to carry.", true));
+
+                        seedApprovedReviews("Half Dome SL 2+", new ReviewSeed(reviewer1, 5,
+                                        "Spacious and simple to pitch.", false),
+                                        new ReviewSeed(reviewer2, 4,
+                                                        "Great two-person tent for weekend trips.", false),
+                                        new ReviewSeed(reviewer3, 4,
+                                                        "Ventilation is good and setup is quick.", true));
+
+                        System.out.println("   ✓ Demo reviews created for 5 products, 3 reviews each");
                 }
                 System.out.println("Skipping default reviews seeding - reviews already exist");
 
+        }
+
+        private void seedApprovedReviews(String productName, ReviewSeed... reviewSeeds) {
+                Product product = productRepository.findAll().stream()
+                                .filter(p -> p.getName().equals(productName))
+                                .findFirst().orElse(null);
+
+                if (product == null) {
+                        System.out.println("   ⚠️ Could not seed reviews for " + productName + ": product missing");
+                        return;
+                }
+
+                for (ReviewSeed seed : reviewSeeds) {
+                        Review review = new Review(product, seed.user(), seed.rating(), seed.comment());
+                        review.setAnonymous(seed.anonymous());
+                        review.approve();
+                        reviewRepository.save(review);
+                }
+
+                refreshProductReviewStats(product.getId());
         }
 
         private Product createProduct(String name, String description, Double price, Integer quantity,
@@ -1158,6 +1190,29 @@ public class DataInitializer {
                 product.setRating(avgRating != null ? avgRating : 0.0);
                 product.setReviewCount(reviewCount != null ? reviewCount.intValue() : 0);
                 productRepository.save(product);
+        }
+
+        private UserInfo ensureSeedReviewer(String email, String firstName, String lastName) {
+                String emailHash = emailHashService.generateEmailHash(email);
+                var existing = userRepository.findByEmailHash(emailHash);
+                if (existing.isPresent()) {
+                        return existing.get();
+                }
+
+                UserInfo reviewer = new UserInfo(email, passwordEncoder.encode("User123!"), List.of("USER"));
+                reviewer.setName(firstName + " " + lastName);
+                reviewer.setFirstName(firstName);
+                reviewer.setLastName(lastName);
+                reviewer.setEmailVerified(true);
+                reviewer.setEnabled(true);
+                reviewer.setTwoFactorStatus(TwoFactorStatus.DISABLED);
+                reviewer.setRequiresAdminSetup(false);
+                reviewer.setEmailHash(emailHash);
+
+                return userRepository.save(reviewer);
+        }
+
+        private record ReviewSeed(UserInfo user, int rating, String comment, boolean anonymous) {
         }
 
         private String generateUniqueSeedSku(String name, ProductBrand brand, ProductCategory category) {

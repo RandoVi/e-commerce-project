@@ -23,6 +23,11 @@ export default function AdminProductsPage() {
     const [totalPages, setTotalPages] = useState(1);
     const [pageSize] = useState(10);
 
+    const formatMoney = (value: number): string => {
+        const numeric = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+        return numeric.toFixed(2);
+    };
+
     const fetchProducts = useCallback(async () => {
         setLoading(true);
         setLoadError(null);
@@ -78,9 +83,13 @@ export default function AdminProductsPage() {
     }, [searchTerm, categoryFilter]);
 
     const deleteProduct = async (id: number) => {
-        if (!confirm('Are you sure you want to delete this product?')) return;
+        if (!confirm('Delete this product permanently? This will also delete related images and reviews. Order history is preserved.')) return;
         try {
-            await fetchWithRefresh(`/api/admin/products/${id}`, { method: 'DELETE' });
+            const response = await fetchWithRefresh(`/api/admin/products/${id}`, { method: 'DELETE' });
+            if (!response.ok) {
+                const message = typeof response.text === 'function' ? await response.text() : 'Failed to delete product';
+                throw new Error(message || 'Failed to delete product');
+            }
             fetchProducts();
         } catch (error) {
             console.error('Failed to delete product', error);
@@ -105,13 +114,15 @@ export default function AdminProductsPage() {
             return matchesStock;
         })
         .sort((a, b) => {
+            const priceA = typeof a.price === 'number' && Number.isFinite(a.price) ? a.price : 0;
+            const priceB = typeof b.price === 'number' && Number.isFinite(b.price) ? b.price : 0;
             if (sortBy === 'default') return 0;
             if (sortBy === 'newest') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
             if (sortBy === 'oldest') return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
             if (sortBy === 'name_asc') return a.name.localeCompare(b.name);
             if (sortBy === 'name_desc') return b.name.localeCompare(a.name);
-            if (sortBy === 'price_asc') return a.price - b.price;
-            if (sortBy === 'price_desc') return b.price - a.price;
+            if (sortBy === 'price_asc') return priceA - priceB;
+            if (sortBy === 'price_desc') return priceB - priceA;
             if (sortBy === 'stock_asc') return a.quantity - b.quantity;
             if (sortBy === 'stock_desc') return b.quantity - a.quantity;
             return 0;
@@ -249,7 +260,7 @@ export default function AdminProductsPage() {
                                 <td className={styles.tableCell}>{product.id}</td>
                                 <td className={styles.tableCell}>{product.name}</td>
                                 <td className={styles.tableCell}>{product.categoryName || 'N/A'}</td>
-                                <td className={styles.tableCell}>${product.price.toFixed(2)}</td>
+                                <td className={styles.tableCell}>${formatMoney(product.price)}</td>
                                 <td className={styles.tableCell}>{product.quantity}</td>
                                 <td className={styles.tableCell}>
                                     <div className={styles.actions}>
@@ -298,7 +309,7 @@ export default function AdminProductsPage() {
                                     <p><strong>ID:</strong> {detailProduct.id}</p>
                                     <p><strong>SKU:</strong> {detailProduct.sku}</p>
                                     <p><strong>Category:</strong> {detailProduct.categoryName || 'N/A'}</p>
-                                    <p><strong>Price:</strong> ${detailProduct.price.toFixed(2)}</p>
+                                    <p><strong>Price:</strong> ${formatMoney(detailProduct.price)}</p>
                                     <p><strong>Stock Quantity:</strong> {detailProduct.quantity}</p>
                                     <p><strong>Created At:</strong> {new Date(detailProduct.createdAt).toLocaleDateString()}</p>
                                     <p><strong>Status:</strong> {detailProduct.active !== false ? 'Active' : 'Inactive'}</p>

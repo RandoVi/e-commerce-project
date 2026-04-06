@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -101,9 +102,10 @@ public class CheckoutFlowIntegrationTest {
 
         // Create test user
         testUser = new UserInfo();
-        testUser.setEmail(TEST_EMAIL);
+        String uniqueTestEmail = "test+" + UUID.randomUUID() + "@example.com";
+        testUser.setEmail(uniqueTestEmail);
         // Ensure email hash is populated to satisfy NOT NULL DB constraint
-        testUser.setEmailHash(emailHashService.generateEmailHash(TEST_EMAIL));
+        testUser.setEmailHash(emailHashService.generateEmailHash(uniqueTestEmail));
         testUser.setName("Test User");
         testUser.setPassword("hashedPassword");
         testUser = userRepository.save(testUser);

@@ -153,7 +153,8 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
                   src={selectedImage}
                   alt={product.name}
                   fill
-                  sizes="(max-width: 768px) 100vw, 50vw"
+                  /* responsive sizes: use full viewport width on small screens, otherwise use a fraction of viewport */
+                  sizes="(max-width: 568px) 100vw, 40vw"
                   className={styles.image}
                   priority
                 />
@@ -363,7 +364,7 @@ export default function ProductPage({ params }: { params: Promise<{ id: string }
       {/* Product Reviews */}
       <ReviewList productId={product.id} user={user} onReviewSubmitted={() => setDisplayReviewCount((prev) => prev + 1)} />
       {showModal && selectedImage && (
-        <ImageModal src={selectedImage} alt={product.name} onClose={() => setShowModal(false)} width={1200} height={900} />
+        <ImageModal src={selectedImage} alt={product.name} onClose={() => setShowModal(false)} />
       )}
     </div>
   );

@@ -17,6 +17,8 @@ import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Version;
 
 @Entity
@@ -31,6 +33,7 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(nullable = false)
     private BigDecimal price;
 
     private Integer quantity;
@@ -219,5 +222,13 @@ public class Product {
 
     public void setWeight(Weight weight) {
         this.weight = weight;
+    }
+
+    @PrePersist
+    @PreUpdate
+    private void validatePriceNotNull() {
+        if (price == null) {
+            throw new IllegalStateException("Product price cannot be null");
+        }
     }
 }

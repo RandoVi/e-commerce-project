@@ -8,11 +8,9 @@ type Props = {
     src: string;
     alt?: string;
     onClose: () => void;
-    width?: number;
-    height?: number;
 };
 
-export default function ImageModal({ src, alt = "", onClose, width = 1200, height = 800 }: Props) {
+export default function ImageModal({ src, alt = "", onClose }: Props) {
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKey);
@@ -27,13 +25,13 @@ export default function ImageModal({ src, alt = "", onClose, width = 1200, heigh
                     <ProductImage
                         src={src}
                         alt={alt}
-                        width={width}
-                        height={height}
+                        fill
+                        sizes="(max-width: 640px) 94vw, 92vw"
                         className={styles.image}
                         priority
                     />
                 </div>
-                <div className={styles.hint} aria-hidden="true">Tip: Scroll or drag corner to resize</div>
+                <div className={styles.hint} aria-hidden="true">Tip: Zoom adapts to your screen size</div>
             </div>
         </div>
     );

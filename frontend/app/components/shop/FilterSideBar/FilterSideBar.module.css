@@ -400,6 +400,35 @@
     gap: 0.25rem;
   }
 
+  @media (pointer: coarse) {
+    .sidebar button,
+    .sidebar a,
+    .sidebar input[type="checkbox"],
+    .sidebar input[type="radio"] {
+      min-width: 30px;
+      min-height: 30px;
+    }
+
+    .chipRemove,
+    .groupHeader,
+    .clearAll {
+      min-width: 28px;
+      min-height: 28px;
+      padding: 0.125rem 0.25rem;
+    }
+
+    .checkbox {
+      width: 18px;
+      height: 18px;
+    }
+
+    .priceInput,
+    .select {
+      padding: 0.25rem 0.375rem;
+      line-height: 1;
+    }
+  }
+
   .activeFilters {
     margin-bottom: 0.625rem;
     padding-bottom: 0.625rem;

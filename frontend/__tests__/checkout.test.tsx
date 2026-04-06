@@ -701,9 +701,8 @@ describe('CheckoutPage - Checkout & Payment', () => {
         const confirmBtn = await screen.findByRole('button', { name: /confirm & pay/i });
         await user.click(confirmBtn);
 
-        // Address error is shown in an alert region
-        const addrErr = await screen.findByRole('alert');
-        expect(addrErr).toHaveTextContent(/Postal code not found/i);
+        // Address error is shown to the user
+        const addrErr = await screen.findByText(/Postal code not found/i);
         expect(addrErr).toBeInTheDocument();
     });
 

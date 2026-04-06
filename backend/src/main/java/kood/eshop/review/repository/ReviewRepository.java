@@ -38,4 +38,6 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	// Count approved reviews for a product
 	@Query("SELECT COUNT(r) FROM Review r WHERE r.product.id = :productId AND r.status = 'APPROVED'")
 	Long countApprovedByProductId(@Param("productId") Long productId);
+
+	long deleteByProductId(Long productId);
 }

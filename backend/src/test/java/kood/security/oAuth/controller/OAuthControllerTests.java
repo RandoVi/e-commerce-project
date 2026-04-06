@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 
 import kood.security.auth.dto.TokenPair;
 import kood.security.auth.service.AuthService;
@@ -38,6 +39,9 @@ public class OAuthControllerTests {
     @Mock
     private StringRedisTemplate redisTemplate;
 
+    @Mock
+    private ValueOperations<String, String> valueOperations;
+
     private OAuthController oAuthController;
 
     private MockMvc mockMvc;
@@ -46,6 +50,7 @@ public class OAuthControllerTests {
     void setUp() {
         oAuthController = new OAuthController(authService, jwtService, "client-id", "redirect-uri", redisTemplate);
         mockMvc = MockMvcBuilders.standaloneSetup(oAuthController).build();
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 
     @Nested
@@ -70,7 +75,7 @@ public class OAuthControllerTests {
 
             when(authService.loginWithOauth(code)).thenReturn(tokens);
             doNothing().when(jwtService).setTokenCookies(eq(tokens), any());
-            when(redisTemplate.opsForValue().get("OAUTH_STATE:" + state)).thenReturn(state);
+            when(valueOperations.get("OAUTH_STATE:" + state)).thenReturn(state);
             doNothing().when(redisTemplate).delete("OAUTH_STATE:" + state);
 
             mockMvc.perform(get("/api/oauth/google/callback")
@@ -91,7 +96,7 @@ public class OAuthControllerTests {
 
             when(authService.loginWithOauth(code))
                     .thenThrow(new AuthenticationException("Code exchange failed"));
-            when(redisTemplate.opsForValue().get("OAUTH_STATE:" + state)).thenReturn(state);
+            when(valueOperations.get("OAUTH_STATE:" + state)).thenReturn(state);
             doNothing().when(redisTemplate).delete("OAUTH_STATE:" + state);
 
             mockMvc.perform(get("/api/oauth/google/callback")
@@ -108,7 +113,7 @@ public class OAuthControllerTests {
         @DisplayName("Should fail when state is invalid")
         void callback_InvalidState() throws Exception {
             String state = "wrong_state";
-            when(redisTemplate.opsForValue().get("OAUTH_STATE:" + state)).thenReturn(null);
+            when(valueOperations.get("OAUTH_STATE:" + state)).thenReturn(null);
             doNothing().when(redisTemplate).delete("OAUTH_STATE:" + state);
 
             mockMvc.perform(get("/api/oauth/google/callback")

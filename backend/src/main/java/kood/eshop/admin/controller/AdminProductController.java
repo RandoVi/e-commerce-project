@@ -248,7 +248,21 @@ public class AdminProductController {
 	@PostMapping("/bulk-upload-json-with-files")
 	public ResponseEntity<?> bulkUploadJsonWithFiles(
 			@RequestParam("products") String productsJson,
+			@RequestParam(value = "imageMappingMode", defaultValue = "filename") String imageMappingMode,
+			@RequestParam(value = "orderImageCounts", required = false) String orderImageCounts,
 			@RequestParam(value = "images", required = false) List<MultipartFile> imageFiles) {
+		try {
+			BulkUploadResult result = bulkUploadWithFilesService.bulkUploadJsonWithFiles(productsJson, imageFiles,
+					imageMappingMode, orderImageCounts);
+			return ResponseEntity.ok(result);
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body("Upload failed: " + e.getMessage());
+		} catch (Exception e) {
+			return ResponseEntity.internalServerError().body("Upload error: " + e.getMessage());
+		}
+	}
+
+	public ResponseEntity<?> bulkUploadJsonWithFiles(String productsJson, List<MultipartFile> imageFiles) {
 		try {
 			BulkUploadResult result = bulkUploadWithFilesService.bulkUploadJsonWithFiles(productsJson, imageFiles);
 			return ResponseEntity.ok(result);
@@ -277,7 +291,30 @@ public class AdminProductController {
 	@PostMapping("/bulk-upload-csv-with-files")
 	public ResponseEntity<?> bulkUploadCsvWithFiles(
 			@RequestParam("csvFile") MultipartFile csvFile,
+			@RequestParam(value = "imageMappingMode", defaultValue = "filename") String imageMappingMode,
+			@RequestParam(value = "orderImageCounts", required = false) String orderImageCounts,
 			@RequestParam(value = "images", required = false) List<MultipartFile> imageFiles) {
+		try {
+			if (csvFile.isEmpty()) {
+				return ResponseEntity.badRequest().body("CSV file is required");
+			}
+
+			String originalName = csvFile.getOriginalFilename();
+			if (originalName == null || !originalName.toLowerCase().endsWith(".csv")) {
+				return ResponseEntity.badRequest().body("Invalid CSV file");
+			}
+
+			BulkUploadResult result = bulkUploadWithFilesService.bulkUploadCsvWithFiles(csvFile, imageFiles,
+					imageMappingMode, orderImageCounts);
+			return ResponseEntity.ok(result);
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body("Upload failed: " + e.getMessage());
+		} catch (Exception e) {
+			return ResponseEntity.internalServerError().body("Upload error: " + e.getMessage());
+		}
+	}
+
+	public ResponseEntity<?> bulkUploadCsvWithFiles(MultipartFile csvFile, List<MultipartFile> imageFiles) {
 		try {
 			if (csvFile.isEmpty()) {
 				return ResponseEntity.badRequest().body("CSV file is required");

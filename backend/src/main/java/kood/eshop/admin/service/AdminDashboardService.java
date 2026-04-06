@@ -41,8 +41,10 @@ import kood.eshop.orders.entity.Order;
 import kood.eshop.orders.entity.OrderItem;
 import kood.eshop.orders.entity.OrderStatus;
 import kood.eshop.orders.entity.ShippingAddress;
+import kood.eshop.orders.repository.OrderItemRepository;
 import kood.eshop.orders.repository.OrderRepository;
 import kood.eshop.orders.service.OrderService;
+import kood.eshop.cart.repository.CartItemRepository;
 import kood.eshop.product.entity.Dimensions;
 import kood.eshop.product.entity.Product;
 import kood.eshop.product.entity.ProductBrand;
@@ -55,6 +57,7 @@ import kood.eshop.product.repository.ProductCategoryRepository;
 import kood.eshop.product.repository.ProductRepository;
 import kood.eshop.review.entity.Review;
 import kood.eshop.review.repository.ReviewRepository;
+import kood.eshop.review.repository.ReviewVoteRepository;
 import kood.eshop.upload.service.FileUploadService;
 import kood.security.auth.entity.UserInfo;
 import kood.security.auth.repository.UserRepository;
@@ -74,6 +77,9 @@ public class AdminDashboardService {
         private final OrderService orderService;
         private final EmailHashService emailHashService;
         private final FileUploadService fileUploadService;
+        private final CartItemRepository cartItemRepository;
+        private final OrderItemRepository orderItemRepository;
+        private final ReviewVoteRepository reviewVoteRepository;
 
         private static final int LOW_STOCK_THRESHOLD = 10;
 
@@ -82,7 +88,10 @@ public class AdminDashboardService {
                         ProductCategoryRepository categoryRepository,
                         ProductBrandRepository brandRepository,
                         OrderService orderService, EmailHashService emailHashService,
-                        FileUploadService fileUploadService) {
+                        FileUploadService fileUploadService,
+                        CartItemRepository cartItemRepository,
+                        OrderItemRepository orderItemRepository,
+                        ReviewVoteRepository reviewVoteRepository) {
                 this.orderRepository = orderRepository;
                 this.productRepository = productRepository;
                 this.userRepository = userRepository;
@@ -92,6 +101,9 @@ public class AdminDashboardService {
                 this.orderService = orderService;
                 this.emailHashService = emailHashService;
                 this.fileUploadService = fileUploadService;
+                this.cartItemRepository = cartItemRepository;
+                this.orderItemRepository = orderItemRepository;
+                this.reviewVoteRepository = reviewVoteRepository;
         }
 
         /**
@@ -369,7 +381,7 @@ public class AdminDashboardService {
                 Product product = new Product();
                 product.setName(request.name());
                 product.setDescription(request.description());
-                product.setPrice(request.price());
+                product.setPrice(requireValidPrice(request.price()));
                 product.setQuantity(request.quantity());
                 product.setSku(normalizedSku);
                 product.setCreatedAt(Instant.now());
@@ -427,7 +439,7 @@ public class AdminDashboardService {
 
                 product.setName(request.name());
                 product.setDescription(request.description());
-                product.setPrice(request.price());
+                product.setPrice(requireValidPrice(request.price()));
                 product.setQuantity(request.quantity());
                 product.setSku(normalizedSku);
 
@@ -536,13 +548,24 @@ public class AdminDashboardService {
                                                 .toList();
 
                 try {
+                        reviewVoteRepository.deleteByReviewProductId(nonNullProductId);
+                        reviewRepository.deleteByProductId(nonNullProductId);
+                        cartItemRepository.deleteByProductId(nonNullProductId);
+                        if (orderItemRepository.existsByProductId(nonNullProductId)) {
+                                orderItemRepository.clearProductReferenceByProductId(nonNullProductId);
+                        }
+
                         productRepository.delete(product);
                 } catch (RuntimeException e) {
                         throw new IllegalStateException(
                                         "Product cannot be deleted because it is still referenced by other records", e);
                 }
 
-                cleanupRemovedUploadFiles(imageUrls, List.of());
+                try {
+                        cleanupRemovedUploadFiles(imageUrls, List.of());
+                } catch (RuntimeException ignored) {
+                        // DB transaction remains successful; file cleanup is best effort.
+                }
         }
 
         @Transactional
@@ -808,7 +831,7 @@ public class AdminDashboardService {
                 Product product = new Product();
                 product.setName(row.getName());
                 product.setDescription(row.getDescription());
-                product.setPrice(row.getPrice());
+                product.setPrice(requireValidPrice(row.getPrice()));
                 product.setQuantity(row.getQuantity());
                 if (row.getSku() == null || row.getSku().isBlank()) {
                         throw new IllegalArgumentException("SKU is required");
@@ -1197,11 +1220,13 @@ public class AdminDashboardService {
                                 .map(img -> img.getImageUrl())
                                 .collect(Collectors.toList()) : List.of();
 
+                BigDecimal nonNullPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+
                 return new AdminProductDTO(
                                 product.getId(),
                                 product.getName(),
                                 product.getDescription(),
-                                product.getPrice(),
+                                nonNullPrice,
                                 product.getQuantity(),
                                 product.getSku(),
                                 product.getProductCategory() != null ? product.getProductCategory().getId() : null,
@@ -1212,6 +1237,16 @@ public class AdminDashboardService {
                                 true,
                                 product.getCreatedAt(),
                                 product.getCreatedAt());
+        }
+
+        private BigDecimal requireValidPrice(BigDecimal price) {
+                if (price == null) {
+                        throw new IllegalArgumentException("Price is required");
+                }
+                if (price.compareTo(BigDecimal.ZERO) <= 0) {
+                        throw new IllegalArgumentException("Price must be greater than 0");
+                }
+                return price;
         }
 
         private AdminUserDTO toAdminUserDTO(UserInfo user) {

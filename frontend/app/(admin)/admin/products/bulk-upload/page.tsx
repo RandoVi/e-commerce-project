@@ -1,6 +1,6 @@
 "use client";
 import bulkUploadStyles from './page.module.css';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchWithRefresh } from '../../../../services/fetchWithRefresh';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -47,10 +47,125 @@ export default function BulkUploadPage() {
     const [uploadType, setUploadType] = useState<'csv' | 'json'>('csv');
     const [file, setFile] = useState<File | null>(null);
     const [imageFiles, setImageFiles] = useState<File[] | null>(null);
+    const [imageMappingMode, setImageMappingMode] = useState<'filename' | 'order'>('filename');
+    const [csvRowLabels, setCsvRowLabels] = useState<string[]>([]);
+    const [orderImageCounts, setOrderImageCounts] = useState<number[]>([]);
     const [jsonData, setJsonData] = useState('');
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [messageType, setMessageType] = useState<'success' | 'error' | ''>('');
+
+    const orderMappingPreview = useMemo(() => {
+        if (imageMappingMode !== 'order') {
+            return {
+                rows: [] as Array<{ row: number; productLabel: string; assignedImages: string[] }>,
+                unassignedImages: [] as string[]
+            };
+        }
+
+        const images = imageFiles ?? [];
+        if (images.length === 0) {
+            return {
+                rows: [] as Array<{ row: number; productLabel: string; assignedImages: string[] }>,
+                unassignedImages: [] as string[]
+            };
+        }
+
+        let rowLabels: string[] = [];
+
+        if (uploadType === 'json') {
+            try {
+                const payload = JSON.parse(jsonData);
+                if (Array.isArray(payload?.products)) {
+                    rowLabels = payload.products.map((product: { name?: string }, index: number) =>
+                        product?.name?.trim() ? product.name.trim() : `Row ${index + 1}`
+                    );
+                }
+            } catch {
+                rowLabels = [];
+            }
+        } else {
+            rowLabels = csvRowLabels;
+        }
+
+        const rowCount = Math.max(rowLabels.length, 0);
+        const counts = orderImageCounts.length === rowCount
+            ? orderImageCounts
+            : new Array(rowCount).fill(0).map((_, index) => index < images.length ? 1 : 0);
+
+        const previewRows: Array<{ row: number; productLabel: string; assignedImages: string[] }> = [];
+        let imagePointer = 0;
+        for (let index = 0; index < rowCount; index++) {
+            const count = Math.max(0, Number.isFinite(counts[index]) ? counts[index] : 0);
+            const assignedImages = images.slice(imagePointer, imagePointer + count).map(file => file.name);
+            imagePointer += count;
+            previewRows.push({
+                row: index + 1,
+                productLabel: rowLabels[index] || `Row ${index + 1}`,
+                assignedImages
+            });
+        }
+
+        const unassignedImages = images.slice(imagePointer).map(file => file.name);
+        return { rows: previewRows, unassignedImages };
+    }, [imageMappingMode, imageFiles, uploadType, jsonData, csvRowLabels, orderImageCounts]);
+
+    useEffect(() => {
+        if (imageMappingMode !== 'order') {
+            setOrderImageCounts([]);
+            return;
+        }
+
+        const images = imageFiles ?? [];
+        const rowCount = uploadType === 'csv'
+            ? csvRowLabels.length
+            : (() => {
+                try {
+                    const payload = JSON.parse(jsonData);
+                    return Array.isArray(payload?.products) ? payload.products.length : 0;
+                } catch {
+                    return 0;
+                }
+            })();
+
+        if (rowCount <= 0) {
+            setOrderImageCounts([]);
+            return;
+        }
+
+        setOrderImageCounts(prev => {
+            const resized = new Array(rowCount).fill(0).map((_, index) => prev[index] ?? 0);
+            const hasAnyAssigned = resized.some(v => v > 0);
+            if (!hasAnyAssigned) {
+                for (let index = 0; index < Math.min(rowCount, images.length); index++) {
+                    resized[index] = 1;
+                }
+            }
+            return resized;
+        });
+    }, [imageMappingMode, imageFiles, uploadType, csvRowLabels, jsonData]);
+
+    const updateRowImageCount = (rowIndex: number, value: number) => {
+        setOrderImageCounts(prev => {
+            const next = [...prev];
+            const safeValue = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+            next[rowIndex] = safeValue;
+            return next;
+        });
+    };
+
+    const readFileAsText = async (targetFile: File): Promise<string> => {
+        if (typeof targetFile.text === 'function') {
+            return targetFile.text();
+        }
+
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+            reader.onerror = () => reject(reader.error ?? new Error('Unable to read file'));
+            reader.readAsText(targetFile);
+        });
+    };
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
@@ -62,6 +177,34 @@ export default function BulkUploadPage() {
                     setFile(null);
                     return;
                 }
+
+                void readFileAsText(selectedFile).then((content) => {
+                    const lines = content
+                        .split(/\r?\n/)
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0);
+
+                    if (lines.length <= 1) {
+                        setCsvRowLabels([]);
+                        return;
+                    }
+
+                    const labels = lines.slice(1).map((line, index) => {
+                        if (line.startsWith('"')) {
+                            const endQuoteIndex = line.indexOf('"', 1);
+                            if (endQuoteIndex > 1) {
+                                return line.slice(1, endQuoteIndex).trim() || `Row ${index + 1}`;
+                            }
+                        }
+
+                        const firstColumn = line.split(',')[0]?.trim();
+                        return firstColumn || `Row ${index + 1}`;
+                    });
+
+                    setCsvRowLabels(labels);
+                }).catch(() => {
+                    setCsvRowLabels([]);
+                });
             } else {
                 if (selectedFile.type !== 'application/json' && !selectedFile.name.endsWith('.json')) {
                     setMessage('Please select a JSON file');
@@ -131,8 +274,18 @@ export default function BulkUploadPage() {
         try {
             // If image files were selected, send multipart to csv-with-files endpoint
             if (imageFiles && imageFiles.length > 0) {
+                if (imageMappingMode === 'order' && orderMappingPreview.unassignedImages.length > 0) {
+                    setMessage('Some images are unassigned. Increase image counts per row or remove extra files.');
+                    setMessageType('error');
+                    return;
+                }
+
                 const formData = new FormData();
                 formData.append('csvFile', file);
+                formData.append('imageMappingMode', imageMappingMode);
+                if (imageMappingMode === 'order') {
+                    formData.append('orderImageCounts', JSON.stringify(orderImageCounts));
+                }
                 imageFiles.forEach(f => formData.append('images', f));
 
                 const res = await fetchWithRefresh(`/api/admin/products/bulk-upload-csv-with-files`, {
@@ -191,8 +344,18 @@ export default function BulkUploadPage() {
 
             // If images are attached, send multipart to json-with-files endpoint
             if (imageFiles && imageFiles.length > 0) {
+                if (imageMappingMode === 'order' && orderMappingPreview.unassignedImages.length > 0) {
+                    setMessage('Some images are unassigned. Increase image counts per row or remove extra files.');
+                    setMessageType('error');
+                    return;
+                }
+
                 const formData = new FormData();
                 formData.append('products', JSON.stringify(jsonPayload));
+                formData.append('imageMappingMode', imageMappingMode);
+                if (imageMappingMode === 'order') {
+                    formData.append('orderImageCounts', JSON.stringify(orderImageCounts));
+                }
                 imageFiles.forEach(f => formData.append('images', f));
 
                 const res = await fetchWithRefresh(`/api/admin/products/bulk-upload-json-with-files`, {
@@ -298,7 +461,7 @@ export default function BulkUploadPage() {
                         <div className={bulkUploadStyles.formGroup}>
                             <h2 style={{ marginTop: 0 }}>CSV File Upload</h2>
                             <p className={bulkUploadStyles.description}>
-                                Upload a CSV file to bulk create products. Required columns: name, description, price, quantity, sku, category_id, brand, lengthMm, widthMm, heightMm, weightGrams, image_filenames. Use the exact uploaded image filenames so the backend can persist the resolved image URLs.
+                                Upload a CSV file to bulk create products. Required columns: name, description, price, quantity, sku, category_id, brand, lengthMm, widthMm, heightMm, weightGrams, image_filenames. Choose filename mapping (strict) or order mapping (first product uses first image).
                             </p>
 
                             <div className={bulkUploadStyles.csvTemplate}>
@@ -340,6 +503,69 @@ export default function BulkUploadPage() {
                                 {imageFiles && imageFiles.length > 0 && (
                                     <p className={bulkUploadStyles.selectedFile}>{imageFiles.length} images selected</p>
                                 )}
+                                {imageFiles && imageFiles.length > 0 && (
+                                    <div style={{ marginTop: '0.5rem' }}>
+                                        <label className={bulkUploadStyles.label}>Image Mapping Mode</label>
+                                        <div className={bulkUploadStyles.radioGroup}>
+                                            <label className={bulkUploadStyles.radioLabel}>
+                                                <input
+                                                    type="radio"
+                                                    value="filename"
+                                                    checked={imageMappingMode === 'filename'}
+                                                    onChange={() => setImageMappingMode('filename')}
+                                                />
+                                                Match by filename (recommended)
+                                            </label>
+                                            <label className={bulkUploadStyles.radioLabel}>
+                                                <input
+                                                    type="radio"
+                                                    value="order"
+                                                    checked={imageMappingMode === 'order'}
+                                                    onChange={() => setImageMappingMode('order')}
+                                                />
+                                                Match by order (row 1 → image 1)
+                                            </label>
+                                        </div>
+                                        {orderMappingPreview.rows.length > 0 && (
+                                            <div style={{ marginTop: '0.75rem' }}>
+                                                <label className={bulkUploadStyles.label}>Order Mapping Preview</label>
+                                                <table className={bulkUploadStyles.productTable}>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Row</th>
+                                                            <th>Product</th>
+                                                            <th>Image Count</th>
+                                                            <th>Assigned Images</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {orderMappingPreview.rows.map((preview, index) => (
+                                                            <tr key={`${preview.row}-${preview.productLabel}`}>
+                                                                <td>{preview.row}</td>
+                                                                <td>{preview.productLabel}</td>
+                                                                <td>
+                                                                    <input
+                                                                        type="number"
+                                                                        min={0}
+                                                                        value={orderImageCounts[index] ?? 0}
+                                                                        onChange={(event) => updateRowImageCount(index, Number(event.target.value))}
+                                                                        className={bulkUploadStyles.input}
+                                                                    />
+                                                                </td>
+                                                                <td>{preview.assignedImages.join(', ') || 'No images assigned'}</td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                                {orderMappingPreview.unassignedImages.length > 0 && (
+                                                    <p className={bulkUploadStyles.description} style={{ marginTop: '0.5rem' }}>
+                                                        Unassigned images: {orderMappingPreview.unassignedImages.join(', ')}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     )}
@@ -349,7 +575,7 @@ export default function BulkUploadPage() {
                         <div className={bulkUploadStyles.formGroup}>
                             <h2 style={{ marginTop: 0 }}>JSON Bulk Upload</h2>
                             <p className={bulkUploadStyles.description}>
-                                Paste or upload JSON data to bulk create products. Include lengthMm, widthMm, heightMm, and weightGrams for each product. When attaching image files, use imageFilenames with the exact uploaded filenames so the backend can persist the resolved image URLs. If you are uploading JSON without image files, use imageUrls instead.
+                                Paste or upload JSON data to bulk create products. Include lengthMm, widthMm, heightMm, and weightGrams for each product. With images attached, choose filename mapping (uses imageFilenames) or order mapping (first product uses first image).
                             </p>
 
                             <div className={bulkUploadStyles.jsonTemplate}>
@@ -403,6 +629,69 @@ export default function BulkUploadPage() {
                                     />
                                     {imageFiles && imageFiles.length > 0 && (
                                         <p className={bulkUploadStyles.selectedFile}>{imageFiles.length} images selected</p>
+                                    )}
+                                    {imageFiles && imageFiles.length > 0 && (
+                                        <div style={{ marginTop: '0.5rem' }}>
+                                            <label className={bulkUploadStyles.label}>Image Mapping Mode</label>
+                                            <div className={bulkUploadStyles.radioGroup}>
+                                                <label className={bulkUploadStyles.radioLabel}>
+                                                    <input
+                                                        type="radio"
+                                                        value="filename"
+                                                        checked={imageMappingMode === 'filename'}
+                                                        onChange={() => setImageMappingMode('filename')}
+                                                    />
+                                                    Match by filename (recommended)
+                                                </label>
+                                                <label className={bulkUploadStyles.radioLabel}>
+                                                    <input
+                                                        type="radio"
+                                                        value="order"
+                                                        checked={imageMappingMode === 'order'}
+                                                        onChange={() => setImageMappingMode('order')}
+                                                    />
+                                                    Match by order (row 1 → image 1)
+                                                </label>
+                                            </div>
+                                            {orderMappingPreview.rows.length > 0 && (
+                                                <div style={{ marginTop: '0.75rem' }}>
+                                                    <label className={bulkUploadStyles.label}>Order Mapping Preview</label>
+                                                    <table className={bulkUploadStyles.productTable}>
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Row</th>
+                                                                <th>Product</th>
+                                                                <th>Image Count</th>
+                                                                <th>Assigned Images</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {orderMappingPreview.rows.map((preview, index) => (
+                                                                <tr key={`${preview.row}-${preview.productLabel}`}>
+                                                                    <td>{preview.row}</td>
+                                                                    <td>{preview.productLabel}</td>
+                                                                    <td>
+                                                                        <input
+                                                                            type="number"
+                                                                            min={0}
+                                                                            value={orderImageCounts[index] ?? 0}
+                                                                            onChange={(event) => updateRowImageCount(index, Number(event.target.value))}
+                                                                            className={bulkUploadStyles.input}
+                                                                        />
+                                                                    </td>
+                                                                    <td>{preview.assignedImages.join(', ') || 'No images assigned'}</td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                    {orderMappingPreview.unassignedImages.length > 0 && (
+                                                        <p className={bulkUploadStyles.description} style={{ marginTop: '0.5rem' }}>
+                                                            Unassigned images: {orderMappingPreview.unassignedImages.join(', ')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </div>

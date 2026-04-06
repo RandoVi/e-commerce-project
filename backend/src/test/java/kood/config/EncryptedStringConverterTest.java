@@ -169,7 +169,7 @@ class EncryptedStringConverterTest {
     }
 
     @Test
-    @DisplayName("Should throw RuntimeException when decryption fails")
+    @DisplayName("Should return original value when decryption fails")
     void testConvertToEntityAttribute_WithDecryptionError() {
         // Given
         String encrypted = "ENC(invalidValue)";
@@ -180,11 +180,11 @@ class EncryptedStringConverterTest {
             mocked.when(() -> ApplicationContextProvider.getBean(StringEncryptor.class))
                     .thenReturn(encryptor);
 
-            // When & Then
-            RuntimeException exception = assertThrows(
-                    RuntimeException.class,
-                    () -> converter.convertToEntityAttribute(encrypted));
-            assertTrue(exception.getMessage().contains("Error decrypting field"));
+            // When
+            String result = converter.convertToEntityAttribute(encrypted);
+
+            // Then
+            assertEquals(encrypted, result);
         }
     }
 

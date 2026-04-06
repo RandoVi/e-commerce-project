@@ -1012,4 +1012,76 @@ class AdminProductControllerTest {
                 assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
                 verify(bulkUploadWithFilesService).bulkUploadCsvWithFiles(eq(csvFile), anyList());
         }
+
+        @Test
+        @DisplayName("POST /api/admin/products/bulk-upload-json-with-files - Should forward order mapping counts")
+        @WithMockUser(roles = "ADMIN")
+        void bulkUploadJsonWithFiles_ForwardsOrderImageCounts() throws Exception {
+                String productsJson = """
+                                {
+                                        "products": [
+                                                {
+                                                        "name": "Product A",
+                                                        "description": "A",
+                                                        "price": "10.00",
+                                                        "quantity": "5",
+                                                        "sku": "SKU-A",
+                                                        "lengthMm": "10",
+                                                        "widthMm": "10",
+                                                        "heightMm": "10",
+                                                        "weightGrams": "10"
+                                                }
+                                        ]
+                                }
+                                """;
+                String orderImageCounts = "[2]";
+                List<MultipartFile> imageFiles = List.of(mock(MultipartFile.class), mock(MultipartFile.class));
+                BulkUploadResult result = new BulkUploadResult(1, 1, 0,
+                                List.of(BulkUploadResult.RowResult.success(1, 1L, "Product A")));
+
+                when(bulkUploadWithFilesService.bulkUploadJsonWithFiles(productsJson, imageFiles, "order",
+                                orderImageCounts))
+                                .thenReturn(result);
+
+                ResponseEntity<?> response = controller.bulkUploadJsonWithFiles(
+                                productsJson,
+                                "order",
+                                orderImageCounts,
+                                imageFiles);
+
+                assertEquals(HttpStatus.OK, response.getStatusCode());
+                verify(bulkUploadWithFilesService).bulkUploadJsonWithFiles(productsJson, imageFiles, "order",
+                                orderImageCounts);
+        }
+
+        @Test
+        @DisplayName("POST /api/admin/products/bulk-upload-csv-with-files - Should forward order mapping counts")
+        @WithMockUser(roles = "ADMIN")
+        void bulkUploadCsvWithFiles_ForwardsOrderImageCounts() throws Exception {
+                MultipartFile csvFile = mock(MultipartFile.class);
+                when(csvFile.isEmpty()).thenReturn(false);
+                when(csvFile.getOriginalFilename()).thenReturn("products.csv");
+
+                String orderImageCounts = "[2,0,1]";
+                List<MultipartFile> imageFiles = List.of(mock(MultipartFile.class), mock(MultipartFile.class),
+                                mock(MultipartFile.class));
+                BulkUploadResult result = new BulkUploadResult(3, 3, 0,
+                                List.of(
+                                                BulkUploadResult.RowResult.success(1, 1L, "Product A"),
+                                                BulkUploadResult.RowResult.success(2, 2L, "Product B"),
+                                                BulkUploadResult.RowResult.success(3, 3L, "Product C")));
+
+                when(bulkUploadWithFilesService.bulkUploadCsvWithFiles(csvFile, imageFiles, "order", orderImageCounts))
+                                .thenReturn(result);
+
+                ResponseEntity<?> response = controller.bulkUploadCsvWithFiles(
+                                csvFile,
+                                "order",
+                                orderImageCounts,
+                                imageFiles);
+
+                assertEquals(HttpStatus.OK, response.getStatusCode());
+                verify(bulkUploadWithFilesService).bulkUploadCsvWithFiles(csvFile, imageFiles, "order",
+                                orderImageCounts);
+        }
 }

@@ -2,6 +2,7 @@ package kood.eshop.review;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 import java.util.Objects;
@@ -60,7 +61,7 @@ public class ReviewServiceTest {
 		// Arrange
 		when(productRepository.findById(100L)).thenReturn(Optional.of(testProduct));
 		when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
-		when(orderRepository.existsByUserIdAndProductIdAndStatus(1L, 100L, OrderStatus.DELIVERED))
+		when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(true);
 		when(reviewRepository.save(any(Review.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -79,7 +80,7 @@ public class ReviewServiceTest {
 		// Arrange
 		lenient().when(productRepository.findById(100L)).thenReturn(Optional.of(testProduct));
 		lenient().when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
-		lenient().when(orderRepository.existsByUserIdAndProductIdAndStatus(1L, 100L, OrderStatus.DELIVERED))
+		lenient().when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(false);
 		lenient().when(reviewRepository.save(any(Review.class)))
 				.thenAnswer(i -> i.getArgument(0));
@@ -88,7 +89,7 @@ public class ReviewServiceTest {
 		RuntimeException ex = assertThrows(RuntimeException.class, () -> {
 			reviewService.createReview(testUser, 100L, 5, "Good", false);
 		});
-		assertEquals("You have not purchased this product or order is not delivered", ex.getMessage());
+		assertEquals("You have not purchased this product or payment has not completed", ex.getMessage());
 	}
 
 	@Test
@@ -96,7 +97,7 @@ public class ReviewServiceTest {
 		// Arrange
 		lenient().when(productRepository.findById(100L)).thenReturn(Optional.of(testProduct));
 		lenient().when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.of(new Review()));
-		lenient().when(orderRepository.existsByUserIdAndProductIdAndStatus(1L, 100L, OrderStatus.DELIVERED))
+		lenient().when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(true);
 		lenient().when(reviewRepository.save(any(Review.class)))
 				.thenAnswer(i -> i.getArgument(0));
@@ -114,7 +115,7 @@ public class ReviewServiceTest {
 		// Arrange
 		when(productRepository.findById(100L)).thenReturn(Optional.of(testProduct));
 		when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
-		when(orderRepository.existsByUserIdAndProductIdAndStatus(1L, 100L, OrderStatus.DELIVERED))
+		when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(true);
 		when(reviewRepository.save(any(Review.class))).thenAnswer(i -> i.getArgument(0));
 
