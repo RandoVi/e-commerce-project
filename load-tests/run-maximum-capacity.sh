@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run only the max-concurrency breakpoint test against a running backend.
-# This script intentionally does NOT bring up test docker-compose stacks.
+# Run only the max-concurrency breakpoint benchmark against a running backend.
+# This script intentionally does NOT bring up benchmark docker-compose stacks.
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR/load-tests"
@@ -42,7 +42,7 @@ if ! command -v k6 &> /dev/null; then
   exit 1
 fi
 
-echo "Running Max-Concurrency Breakpoint Test against $BACKEND_URL"
+echo "Running max-concurrency-breakpoint-test.js against $BACKEND_URL"
 
 export BASE_URL="$BACKEND_URL"
 export BREAKPOINT_MS="${BREAKPOINT_MS:-5000}"
@@ -55,7 +55,7 @@ K6_EXIT=$?
 set -e
 
 if [ $K6_EXIT -eq 0 ]; then
-  echo "Max-concurrency breakpoint test finished successfully."
+  echo "max-concurrency-breakpoint-test.js finished successfully."
 else
-  echo "Max-concurrency breakpoint test finished with exit code $K6_EXIT."
+  echo "max-concurrency-breakpoint-test.js finished with exit code $K6_EXIT."
 fi

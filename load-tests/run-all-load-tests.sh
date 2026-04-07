@@ -176,7 +176,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo -e "${BLUE}=====================================================${NC}"
-echo -e "${BLUE}I Love Shopping - Consolidated Load Test Runner${NC}"
+echo -e "${BLUE}I Love Shopping - Consolidated Performance Runner${NC}"
 echo -e "${BLUE}=====================================================${NC}"
 
 echo -e "\n${YELLOW}Validating backend connectivity...${NC}"
@@ -202,7 +202,7 @@ echo -e "${GREEN}✓ k6 and report-generation prerequisites are available${NC}"
 
 mkdir -p "$RUN_DIR"
 
-echo -e "\n${BLUE}Running Test 1/2: Platform Critical Load Test${NC}"
+echo -e "\n${BLUE}Running Test 1/3: platform-critical-load-test.js${NC}"
 start_resource_monitor "${RUN_DIR}/platform-critical-docker-stats.csv"
 set +e
 BASE_URL="$BACKEND_URL" \
@@ -215,7 +215,7 @@ GENERIC_EXIT=$?
 set -e
 stop_resource_monitor
 
-echo -e "\n${BLUE}Running Test 2/3: Max Concurrency Breakpoint Test (lightweight)${NC}"
+echo -e "\n${BLUE}Running Test 2/3: max-concurrency-breakpoint-test.js${NC}"
 start_resource_monitor "${RUN_DIR}/max-concurrency-docker-stats.csv"
 set +e
 BASE_URL="$BACKEND_URL" \
@@ -225,7 +225,7 @@ BREAKPOINT_EXIT=$?
 set -e
 stop_resource_monitor
 
-echo -e "\n${BLUE}Running Test 3/3: Checkout Concurrency Breakpoint Test${NC}"
+echo -e "\n${BLUE}Running Test 3/3: checkout-concurrency-breakpoint-test.js${NC}"
 start_resource_monitor "${RUN_DIR}/checkout-concurrency-docker-stats.csv"
 set +e
 BASE_URL="$BACKEND_URL" \
@@ -295,13 +295,13 @@ CK_BREAKPOINT_STATUS="FAIL"
 if awk "BEGIN {exit !($CK_REQ_MAX <= $BREAKPOINT_MS)}"; then CK_BREAKPOINT_STATUS="PASS"; fi
 
 cat > "$REPORT_FILE" <<EOF
-# Consolidated Load Test Report (${TIMESTAMP})
+# Consolidated Performance Report (${TIMESTAMP})
 
 ## Test Scope
 
-- Test 1: \'platform-critical-load-test.js\' (generic critical flows)
-- Test 2: \'max-concurrency-breakpoint-test.js\' (lightweight max safe concurrency before > ${BREAKPOINT_MS}ms)
-- Test 3: \'checkout-concurrency-breakpoint-test.js\' (checkout max safe concurrency before > ${BREAKPOINT_MS}ms)
+- Test 1: platform-critical-load-test.js (platform-critical performance test for critical flows)
+- Test 2: max-concurrency-breakpoint-test.js (max-concurrency breakpoint test before > ${BREAKPOINT_MS}ms)
+- Test 3: checkout-concurrency-breakpoint-test.js (checkout concurrency breakpoint test before > ${BREAKPOINT_MS}ms)
 - Backend URL: ${BACKEND_URL}
 
 ## Fulfillment Summary
@@ -375,7 +375,7 @@ cat > "$REPORT_FILE" <<EOF
 EOF
 
 echo -e "\n${BLUE}=====================================================${NC}"
-echo -e "${BLUE}Load Test Execution Summary${NC}"
+echo -e "${BLUE}Performance Test Execution Summary${NC}"
 echo -e "${BLUE}=====================================================${NC}"
 echo -e "Platform-critical exit code: ${GENERIC_EXIT}"
 echo -e "Max-concurrency exit code:  ${BREAKPOINT_EXIT}"
@@ -387,4 +387,4 @@ if [ "$GENERIC_EXIT" -ne 0 ] || [ "$BREAKPOINT_EXIT" -ne 0 ] || [ "$CHECKOUT_BRE
     exit 1
 fi
 
-echo -e "${GREEN}All consolidated load tests completed successfully.${NC}"
+echo -e "${GREEN}All consolidated performance tests completed successfully.${NC}"

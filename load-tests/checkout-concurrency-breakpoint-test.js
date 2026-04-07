@@ -5,6 +5,7 @@ import { Counter, Gauge, Rate } from 'k6/metrics';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const BREAKPOINT_MS = Number(__ENV.BREAKPOINT_MS || 5000);
+const MAX_CONCURRENCY_TARGET = Number(__ENV.MAX_CONCURRENCY_TARGET || 200);
 
 const transactions = new Counter('transactions');
 const transactionSuccess = new Rate('transaction_success');
@@ -25,7 +26,7 @@ export const options = {
     { duration: '45s', target: 100 },
     { duration: '45s', target: 120 },
     { duration: '45s', target: 140 },
-    { duration: '45s', target: 150 },
+    { duration: '45s', target: MAX_CONCURRENCY_TARGET },
     { duration: '30s', target: 0 },
   ],
   gracefulRampDown: '0s',
