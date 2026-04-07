@@ -38,6 +38,7 @@
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  table-layout: fixed;
 }
 
 .tableHeader {
@@ -64,6 +65,12 @@
 .tableCell {
   padding: 0.85rem 1rem;
   color: #374151;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.userTable th {
+  white-space: nowrap;
 }
 
 .actionButton {
@@ -203,6 +210,7 @@
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 /* Status Badges */
@@ -211,6 +219,7 @@
   border-radius: 4px;
   font-size: 0.85rem;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .active {
@@ -239,6 +248,7 @@
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .setupComplete {
@@ -247,6 +257,7 @@
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
   font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 /* Action Buttons */
@@ -259,6 +270,7 @@
   transition: all 0.2s ease;
   background: white;
   color: #333;
+  white-space: nowrap;
 }
 
 .btnToggle:hover {
@@ -292,6 +304,7 @@
   font-size: 0.85rem;
   transition: all 0.2s ease;
   color: white;
+  white-space: nowrap;
 }
 
 .btnRole:hover {
@@ -357,6 +370,7 @@
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  align-items: flex-start;
 }
 
 .btnPromote {
@@ -386,6 +400,7 @@
   font-size: 0.85rem;
   margin-right: 0.5rem;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .tierBadgeAdmin {
@@ -396,6 +411,7 @@
   font-size: 0.85rem;
   margin-right: 0.5rem;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .tierBadgeUser {
@@ -406,6 +422,7 @@
   font-size: 0.85rem;
   margin-right: 0.5rem;
   display: inline-block;
+  white-space: nowrap;
 }
 /* 2FA Status Badges */
 .twoFAEnabled {
@@ -416,6 +433,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .twoFAPending {
@@ -426,6 +444,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .twoFADisabled {
@@ -436,6 +455,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   display: inline-block;
+  white-space: nowrap;
 }
 
 /* Disabled Button State */

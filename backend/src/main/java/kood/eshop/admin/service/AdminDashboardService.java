@@ -51,10 +51,12 @@ import kood.eshop.product.entity.ProductBrand;
 import kood.eshop.product.entity.ProductCategory;
 import kood.eshop.product.entity.ProductImage;
 import kood.eshop.product.entity.ProductSpecifications;
+import kood.eshop.product.entity.ProductType;
 import kood.eshop.product.entity.Weight;
 import kood.eshop.product.repository.ProductBrandRepository;
 import kood.eshop.product.repository.ProductCategoryRepository;
 import kood.eshop.product.repository.ProductRepository;
+import kood.eshop.product.repository.ProductTypeRepository;
 import kood.eshop.review.entity.Review;
 import kood.eshop.review.repository.ReviewRepository;
 import kood.eshop.review.repository.ReviewVoteRepository;
@@ -74,6 +76,7 @@ public class AdminDashboardService {
         private final ReviewRepository reviewRepository;
         private final ProductCategoryRepository categoryRepository;
         private final ProductBrandRepository brandRepository;
+        private final ProductTypeRepository typeRepository;
         private final OrderService orderService;
         private final EmailHashService emailHashService;
         private final FileUploadService fileUploadService;
@@ -87,6 +90,7 @@ public class AdminDashboardService {
                         UserRepository userRepository, ReviewRepository reviewRepository,
                         ProductCategoryRepository categoryRepository,
                         ProductBrandRepository brandRepository,
+                        ProductTypeRepository typeRepository,
                         OrderService orderService, EmailHashService emailHashService,
                         FileUploadService fileUploadService,
                         CartItemRepository cartItemRepository,
@@ -98,6 +102,7 @@ public class AdminDashboardService {
                 this.reviewRepository = reviewRepository;
                 this.categoryRepository = categoryRepository;
                 this.brandRepository = brandRepository;
+                this.typeRepository = typeRepository;
                 this.orderService = orderService;
                 this.emailHashService = emailHashService;
                 this.fileUploadService = fileUploadService;
@@ -395,10 +400,13 @@ public class AdminDashboardService {
                                 request.heightMm()));
                 product.setWeight(new Weight(request.weightGrams()));
 
-                if (request.categoryId() != null) {
-                        categoryRepository.findById(Objects.requireNonNull((Long) request.categoryId()))
-                                        .ifPresent(product::setProductCategory);
-                }
+                ProductCategory category = categoryRepository
+                                .findById(Objects.requireNonNull(request.categoryId()))
+                                .orElseThrow(() -> new IllegalArgumentException(
+                                                "Product category not found with id: " + request.categoryId()));
+                product.setProductCategory(category);
+
+                product.setProductTypes(resolveProductTypes(request.typeIds()));
 
                 if (request.brand() != null && !request.brand().isBlank()) {
                         String trimmedBrand = request.brand().trim();
@@ -412,12 +420,11 @@ public class AdminDashboardService {
                         product.setProductBrand(brand);
                 }
 
-                Product saved = productRepository.save(product);
-
                 if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
-                        replaceProductImages(saved, sanitizeImageUrls(request.imageUrls()));
-                        productRepository.save(saved);
+                        replaceProductImages(product, sanitizeImageUrls(request.imageUrls()));
                 }
+
+                Product saved = productRepository.save(product);
 
                 return toAdminProductDTO(saved);
         }
@@ -475,11 +482,11 @@ public class AdminDashboardService {
                         product.setWeight(new Weight(request.weightGrams()));
                 }
 
-                if (request.categoryId() != null) {
-                        product.setProductCategory(categoryRepository.findById(request.categoryId())
-                                        .orElseThrow(() -> new RuntimeException("Product category not found with id: "
-                                                        + request.categoryId())));
-                }
+                product.setProductCategory(categoryRepository.findById(request.categoryId())
+                                .orElseThrow(() -> new RuntimeException("Product category not found with id: "
+                                                + request.categoryId())));
+
+                product.setProductTypes(resolveProductTypes(request.typeIds()));
 
                 if (request.brand() != null && !request.brand().isBlank()) {
                         String trimmedBrand = request.brand().trim();
@@ -499,6 +506,41 @@ public class AdminDashboardService {
 
                 Product saved = productRepository.save(product);
                 return toAdminProductDTO(saved);
+        }
+
+        public AdminProductDTO getProductById(Long productId) {
+                Long nonNullProductId = Objects.requireNonNull(productId, "Product id must not be null");
+                Product product = productRepository.findByIdWithAllDetails(nonNullProductId)
+                                .orElseThrow(() -> new RuntimeException("Product not found"));
+                return toAdminProductDTO(product);
+        }
+
+        public List<AdminProductDTO> getProductsByCategory(Long categoryId) {
+                Long nonNullCategoryId = Objects.requireNonNull(categoryId, "Category id must not be null");
+                if (!categoryRepository.existsById(nonNullCategoryId)) {
+                        throw new RuntimeException("Product category not found with id: " + nonNullCategoryId);
+                }
+
+                return productRepository.findAll(ProductSpecifications.hasCategory(nonNullCategoryId),
+                                Sort.by(Sort.Direction.ASC, "name")).stream()
+                                .map(this::toAdminProductDTO)
+                                .toList();
+        }
+
+        private Set<ProductType> resolveProductTypes(List<Long> typeIds) {
+                if (typeIds == null || typeIds.isEmpty()) {
+                        throw new IllegalArgumentException("At least one product type is required");
+                }
+
+                Set<ProductType> resolvedTypes = new HashSet<>();
+                for (Long typeId : typeIds) {
+                        ProductType type = typeRepository.findById(Objects.requireNonNull(typeId,
+                                        "Product type id must not be null"))
+                                        .orElseThrow(() -> new IllegalArgumentException(
+                                                        "Product type not found with id: " + typeId));
+                        resolvedTypes.add(type);
+                }
+                return resolvedTypes;
         }
 
         private void replaceProductImages(Product product, List<String> imageUrls) {
@@ -924,12 +966,11 @@ public class AdminDashboardService {
         }
 
         /**
-         * Get all pending reviews with pagination
+         * Get review moderation queue (pending and reported reviews) with pagination
          */
         public PaginatedResponse<ReviewDTO> getPendingReviews(int page, int size) {
                 PageRequest pageRequest = PageRequest.of(page, size, Sort.by("createdAt").descending());
-                Page<Review> reviewPage = reviewRepository.findByStatus(kood.eshop.review.entity.ReviewStatus.PENDING,
-                                pageRequest);
+                Page<Review> reviewPage = reviewRepository.findPendingOrReported(pageRequest);
 
                 List<ReviewDTO> reviews = reviewPage.getContent().stream()
                                 .map(this::toReviewDTO)
@@ -1216,9 +1257,7 @@ public class AdminDashboardService {
         }
 
         private AdminProductDTO toAdminProductDTO(Product product) {
-                List<String> imageUrls = product.getImages() != null ? product.getImages().stream()
-                                .map(img -> img.getImageUrl())
-                                .collect(Collectors.toList()) : List.of();
+                List<String> imageUrls = extractDistinctImageUrls(product.getImages());
 
                 BigDecimal nonNullPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
 
@@ -1233,6 +1272,12 @@ public class AdminDashboardService {
                                 product.getProductCategory() != null ? product.getProductCategory().getName() : null,
                                 product.getProductBrand() != null ? product.getProductBrand().getId() : null,
                                 product.getProductBrand() != null ? product.getProductBrand().getName() : null,
+                                product.getProductTypes() != null
+                                                ? product.getProductTypes().stream().map(ProductType::getId).toList()
+                                                : List.of(),
+                                product.getProductTypes() != null
+                                                ? product.getProductTypes().stream().map(ProductType::getName).toList()
+                                                : List.of(),
                                 imageUrls,
                                 true,
                                 product.getCreatedAt(),
@@ -1289,8 +1334,27 @@ public class AdminDashboardService {
                                 review.getRating(),
                                 review.getComment(),
                                 review.getStatus().name(),
+                                review.getReportCount(),
                                 review.isVerifiedPurchase(),
                                 review.getCreatedAt());
+        }
+
+        private List<String> extractDistinctImageUrls(List<ProductImage> images) {
+                if (images == null || images.isEmpty()) {
+                        return List.of();
+                }
+
+                return images.stream()
+                                .filter(Objects::nonNull)
+                                .sorted(Comparator.comparing(
+                                                image -> image.getDisplayOrder() == null ? Integer.MAX_VALUE
+                                                                : image.getDisplayOrder()))
+                                .map(ProductImage::getImageUrl)
+                                .filter(Objects::nonNull)
+                                .map(String::trim)
+                                .filter(url -> !url.isEmpty())
+                                .distinct()
+                                .toList();
         }
 
         private List<String> sanitizeImageUrls(List<String> imageUrls) {
@@ -1298,7 +1362,7 @@ public class AdminDashboardService {
                         return List.of();
                 }
 
-                List<String> safeUrls = new ArrayList<>();
+                Set<String> safeUrls = new LinkedHashSet<>();
                 for (String rawUrl : imageUrls) {
                         if (rawUrl == null) {
                                 continue;
@@ -1316,7 +1380,7 @@ public class AdminDashboardService {
                         safeUrls.add(trimmed);
                 }
 
-                return safeUrls;
+                return List.copyOf(safeUrls);
         }
 
         private boolean isAllowedImageUrl(String url) {

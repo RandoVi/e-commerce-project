@@ -27,6 +27,7 @@ public class ReviewDTO {
     private Integer helpfulVotes;
     private Integer unhelpfulVotes;
     private String status;
+    private Integer reportCount;
     private boolean verifiedPurchase;
     private boolean anonymous;
     private String userProfilePicture;
@@ -38,6 +39,7 @@ public class ReviewDTO {
     public ReviewDTO(Long id, Long productId, String productName, String productSku, Long userId, String userName,
             Integer rating, String comment, Instant createdAt, Instant updatedAt,
             Integer helpfulVotes, Integer unhelpfulVotes, String status,
+            Integer reportCount,
             boolean verifiedPurchase, boolean anonymous, String userProfilePicture, String productThumbnailUrl) {
         this.id = id;
         this.productId = productId;
@@ -52,6 +54,7 @@ public class ReviewDTO {
         this.helpfulVotes = helpfulVotes;
         this.unhelpfulVotes = unhelpfulVotes;
         this.status = status;
+        this.reportCount = reportCount;
         this.verifiedPurchase = verifiedPurchase;
         this.anonymous = anonymous;
         this.userProfilePicture = userProfilePicture;
@@ -161,6 +164,14 @@ public class ReviewDTO {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public Integer getReportCount() {
+        return reportCount;
+    }
+
+    public void setReportCount(Integer reportCount) {
+        this.reportCount = reportCount;
     }
 
     public boolean isVerifiedPurchase() {

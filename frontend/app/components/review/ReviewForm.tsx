@@ -5,16 +5,32 @@ import { useState } from 'react';
 import StarRating from './StarRating';
 
 interface ReviewFormProps {
-  productId: number;
-  onSubmit: (rating: number, comment: string, anonymous: boolean) => Promise<void>;
+    productId: number;
+    onSubmit: (rating: number, comment: string, anonymous: boolean) => Promise<void>;
 }
 
 export default function ReviewForm({ productId, onSubmit }: ReviewFormProps) {
-  const [rating, setRating] = useState(0);
-  const [comment, setComment] = useState('');
-  const [anonymous, setAnonymous] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
+    const [rating, setRating] = useState(0);
+    const [comment, setComment] = useState('');
+    const [anonymous, setAnonymous] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState('');
+
+    const containsClearlyMaliciousText = (value: string) => {
+        const normalized = value.toLowerCase();
+        const suspiciousPatterns = [
+            '<script',
+            'javascript:',
+            'onerror=',
+            'onload=',
+            'drop table',
+            'union select',
+            '../',
+            'http://',
+            'https://'
+        ];
+        return suspiciousPatterns.some((pattern) => normalized.includes(pattern));
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -25,16 +41,21 @@ export default function ReviewForm({ productId, onSubmit }: ReviewFormProps) {
             return;
         }
 
+        if (containsClearlyMaliciousText(comment)) {
+            setError('Review contains disallowed content. Please revise your text.');
+            return;
+        }
+
         setIsSubmitting(true);
         try {
-          await onSubmit(rating, comment, anonymous);
-          setRating(0);
-          setComment('');
-          setAnonymous(false);
+            await onSubmit(rating, comment, anonymous);
+            setRating(0);
+            setComment('');
+            setAnonymous(false);
         } catch (err: any) {
-          setError(err.message || 'Failed to submit review');
+            setError(err.message || 'Failed to submit review');
         } finally {
-          setIsSubmitting(false);
+            setIsSubmitting(false);
         }
     };
 

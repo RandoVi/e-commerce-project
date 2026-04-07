@@ -1,8 +1,10 @@
 package kood.eshop.product.dto;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import kood.eshop.product.entity.Product;
@@ -41,7 +43,19 @@ public class FetchProductDTO {
                 : Collections.emptyList();
         this.price = p.getPrice();
         this.images = p.getImages() != null
-                ? p.getImages().stream().map(ProductImageDTO::new).collect(Collectors.toList())
+                ? p.getImages().stream()
+                        .filter(Objects::nonNull)
+                        .filter(image -> image.getImageUrl() != null && !image.getImageUrl().trim().isEmpty())
+                        .sorted(Comparator.comparing(
+                                image -> image.getDisplayOrder() == null ? Integer.MAX_VALUE
+                                        : image.getDisplayOrder()))
+                        .collect(Collectors.collectingAndThen(
+                                Collectors.toMap(
+                                        image -> image.getImageUrl().trim(),
+                                        ProductImageDTO::new,
+                                        (existing, ignored) -> existing,
+                                        java.util.LinkedHashMap::new),
+                                map -> map.values().stream().toList()))
                 : Collections.emptyList();
         this.description = p.getDescription();
         this.rating = p.getRating();

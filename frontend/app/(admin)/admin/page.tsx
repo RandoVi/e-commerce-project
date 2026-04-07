@@ -6,7 +6,7 @@ export default function AdminDashboardPage() {
         <div className={styles.container}>
             <div className={styles.header}>
                 <h1>Admin Dashboard</h1>
-                <p>Manage orders, users, reviews, products, and categories.</p>
+                <p>Manage orders, users, reviews, products, categories, and brands.</p>
             </div>
 
             <section className={styles.quickActions}>
@@ -17,6 +17,7 @@ export default function AdminDashboardPage() {
                     <Link href="/admin/reviews" className={styles.actionBtn}>Moderate Reviews</Link>
                     <Link href="/admin/products" className={styles.actionBtn}>Manage Products</Link>
                     <Link href="/admin/categories" className={styles.actionBtn}>Manage Categories</Link>
+                    <Link href="/admin/brands" className={styles.actionBtn}>Manage Brands</Link>
                 </div>
             </section>
 
@@ -49,6 +50,12 @@ export default function AdminDashboardPage() {
                     <h2>Categories</h2>
                     <p>Maintain product categories used by the storefront catalog.</p>
                     <Link href="/admin/categories" className={styles.viewAllLink}>Go to Categories</Link>
+                </article>
+
+                <article className={styles.card}>
+                    <h2>Brands</h2>
+                    <p>Manage product brands used throughout the catalog and admin product forms.</p>
+                    <Link href="/admin/brands" className={styles.viewAllLink}>Go to Brands</Link>
                 </article>
 
             </section>

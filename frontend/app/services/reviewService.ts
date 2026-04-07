@@ -24,6 +24,19 @@ export async function createReview(request: CreateReviewRequest): Promise<Review
   return await response.json();
 }
 
+export async function reportReview(reviewId: number, reason: string): Promise<void> {
+  const response = await fetchWithRefresh(`/api/reviews/${reviewId}/report`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ reason }),
+  });
+  if (!response.ok) {
+    throw new Error(await response.text() || 'Failed to report review');
+  }
+}
+
 /**
  * Check if user has already reviewed a product
  * @returns true if reviewed, false if eligible but not reviewed, null if not eligible

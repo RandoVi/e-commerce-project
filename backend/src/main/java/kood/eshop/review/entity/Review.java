@@ -68,6 +68,9 @@ public class Review {
 
 	private String moderationNotes;
 
+	@Column(nullable = false)
+	private Integer reportCount = 0;
+
 	// Verified purchase check
 	@Column(nullable = false)
 	private boolean verifiedPurchase = false;
@@ -120,6 +123,14 @@ public class Review {
 	public void reject(String notes) {
 		this.status = ReviewStatus.REJECTED;
 		this.moderationNotes = notes;
+		this.updatedAt = Instant.now();
+	}
+
+	public void report(String reason) {
+		this.reportCount = this.reportCount == null ? 1 : this.reportCount + 1;
+		if (reason != null && !reason.isBlank()) {
+			this.moderationNotes = reason.trim();
+		}
 		this.updatedAt = Instant.now();
 	}
 
@@ -209,6 +220,14 @@ public class Review {
 
 	public void setModerationNotes(String moderationNotes) {
 		this.moderationNotes = moderationNotes;
+	}
+
+	public Integer getReportCount() {
+		return reportCount;
+	}
+
+	public void setReportCount(Integer reportCount) {
+		this.reportCount = reportCount;
 	}
 
 	public boolean isVerifiedPurchase() {

@@ -27,8 +27,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/files")
 public class FileController {
 
-    private static final String FALLBACK_UPLOAD_DIR_NAME = "i-love-shopping-uploads";
-
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
@@ -85,10 +83,8 @@ public class FileController {
         }
 
         Path primary = Paths.get(uploadDir).toAbsolutePath().normalize();
-        Path fallback = Paths.get(System.getProperty("java.io.tmpdir"), FALLBACK_UPLOAD_DIR_NAME)
-                .toAbsolutePath().normalize();
 
-        for (Path uploadPath : new Path[] { primary, fallback }) {
+        for (Path uploadPath : new Path[] { primary }) {
             Path filePath = uploadPath.resolve(filename).normalize();
             if (filePath.startsWith(uploadPath) && Files.exists(filePath) && Files.isRegularFile(filePath)) {
                 return filePath;

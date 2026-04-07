@@ -62,9 +62,10 @@ ENV RECAPTCHA_SECRET_KEY=$RECAPTCHA_SECRET_KEY
 # Copy the built jar
 COPY --from=build /app/target/*.jar app.jar
 
-# Create uploads directory with proper permissions BEFORE switching user
-RUN mkdir -p /app/uploads /app/backend && \
-    chmod 755 /app/uploads /app/backend
+# Create writable upload directories. `/app/uploads` supports `.env` overrides
+# and `/app/backend/uploads` supports compose defaults.
+RUN mkdir -p /app/backend/uploads /app/uploads && \
+    chmod 777 /app/backend/uploads /app/uploads
 
 USER root
 

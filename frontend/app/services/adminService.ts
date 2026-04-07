@@ -10,6 +10,7 @@ export interface AdminReview {
   rating: number;
   comment: string;
   status: string;
+  reportCount: number;
   createdAt: string;
   verifiedPurchase: boolean;
   anonymous: boolean;

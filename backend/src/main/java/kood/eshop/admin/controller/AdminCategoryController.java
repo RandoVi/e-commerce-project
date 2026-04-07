@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import kood.eshop.admin.dto.AdminProductDTO;
+import kood.eshop.admin.service.AdminDashboardService;
 import kood.eshop.product.dto.ProductCategoryDTO;
 import kood.eshop.product.service.ProductCategoryService;
 
@@ -24,14 +26,22 @@ import kood.eshop.product.service.ProductCategoryService;
 public class AdminCategoryController {
 
     private final ProductCategoryService productCategoryService;
+    private final AdminDashboardService adminDashboardService;
 
-    public AdminCategoryController(ProductCategoryService productCategoryService) {
+    public AdminCategoryController(ProductCategoryService productCategoryService,
+            AdminDashboardService adminDashboardService) {
         this.productCategoryService = productCategoryService;
+        this.adminDashboardService = adminDashboardService;
     }
 
     @GetMapping
     public ResponseEntity<List<ProductCategoryDTO>> getAllCategories() {
         return ResponseEntity.ok(productCategoryService.getAllProductCategories());
+    }
+
+    @GetMapping("/{id}/products")
+    public ResponseEntity<List<AdminProductDTO>> getProductsByCategory(@PathVariable Long id) {
+        return ResponseEntity.ok(adminDashboardService.getProductsByCategory(id));
     }
 
     @PostMapping

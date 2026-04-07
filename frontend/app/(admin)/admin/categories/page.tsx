@@ -220,6 +220,7 @@ export default function AdminCategoriesPage() {
                                 <td className={styles.tableCell}>{new Date(cat.createdAt).toLocaleDateString()}</td>
                                 <td className={styles.tableCell}>
                                     <div className={styles.actions}>
+                                        <Link href={`/admin/categories/${cat.id}/products`} className={styles.actionButton}>View Products</Link>
                                         <button onClick={() => openModal(cat)} className={styles.actionButton}>Edit</button>
                                         <button onClick={() => deleteCategory(cat.id)} className={styles.actionButton}>Delete</button>
                                     </div>

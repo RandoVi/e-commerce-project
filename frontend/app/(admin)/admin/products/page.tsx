@@ -4,6 +4,7 @@ import styles from './page.module.css';
 import { useEffect, useState, useCallback } from 'react';
 import { fetchWithRefresh } from '../../../services/fetchWithRefresh';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { TableRowSkeleton } from '../../../components/SkeletonLoader/SkeletonLoader';
 import ProductImage from '../../../components/ProductImage/ProductImage';
 import { getFirstImageUrl } from '../../../utilities/productImage';
@@ -11,12 +12,16 @@ import { getFirstImageUrl } from '../../../utilities/productImage';
 import type { Product, PaginatedResponse } from '../../../types/adminProductTypes';
 
 export default function AdminProductsPage() {
+    const searchParams = useSearchParams();
+    const initialCategoryFilter = searchParams.get('categoryId') || 'ALL';
+    const initialSearch = searchParams.get('search') || '';
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [detailProduct, setDetailProduct] = useState<Product | null>(null);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [categoryFilter, setCategoryFilter] = useState('ALL');
+    const [searchTerm, setSearchTerm] = useState(initialSearch);
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState(initialSearch);
+    const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter);
     const [stockFilter, setStockFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
     const [sortBy, setSortBy] = useState<'default' | 'newest' | 'oldest' | 'name_asc' | 'name_desc' | 'price_asc' | 'price_desc' | 'stock_asc' | 'stock_desc'>('default');
     const [page, setPage] = useState(0);
@@ -37,7 +42,7 @@ export default function AdminProductsPage() {
                 size: String(pageSize),
             });
 
-            const trimmedSearch = searchTerm.trim();
+            const trimmedSearch = debouncedSearchTerm.trim();
             if (trimmedSearch) {
                 params.set('search', trimmedSearch);
             }
@@ -72,7 +77,15 @@ export default function AdminProductsPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, pageSize, searchTerm, categoryFilter]);
+    }, [page, pageSize, debouncedSearchTerm, categoryFilter]);
+
+    useEffect(() => {
+        const timeoutId = window.setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+        }, 350);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [searchTerm]);
 
     useEffect(() => {
         fetchProducts();
@@ -80,7 +93,19 @@ export default function AdminProductsPage() {
 
     useEffect(() => {
         setPage(0);
-    }, [searchTerm, categoryFilter]);
+    }, [debouncedSearchTerm, categoryFilter]);
+
+    useEffect(() => {
+        const queryCategoryId = searchParams.get('categoryId');
+        const querySearch = searchParams.get('search');
+        if (queryCategoryId) {
+            setCategoryFilter(queryCategoryId);
+        }
+        if (querySearch !== null) {
+            setSearchTerm(querySearch);
+            setDebouncedSearchTerm(querySearch);
+        }
+    }, [searchParams]);
 
     const deleteProduct = async (id: number) => {
         if (!confirm('Delete this product permanently? This will also delete related images and reviews. Order history is preserved.')) return;

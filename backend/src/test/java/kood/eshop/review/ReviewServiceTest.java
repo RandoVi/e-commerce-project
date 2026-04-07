@@ -15,11 +15,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import kood.eshop.orders.entity.OrderStatus;
 import kood.eshop.orders.repository.OrderRepository;
 import kood.eshop.product.entity.Product;
 import kood.eshop.product.repository.ProductRepository;
 import kood.eshop.review.entity.Review;
+import kood.eshop.review.moderation.ReviewContentPolicyValidator;
 import kood.eshop.review.repository.ReviewRepository;
 import kood.eshop.review.repository.ReviewVoteRepository;
 import kood.eshop.review.service.ReviewService;
@@ -40,6 +40,9 @@ public class ReviewServiceTest {
 
 	@Mock
 	private OrderRepository orderRepository;
+
+	@Mock
+	private ReviewContentPolicyValidator reviewContentPolicyValidator;
 
 	@InjectMocks
 	private ReviewService reviewService;
@@ -63,6 +66,7 @@ public class ReviewServiceTest {
 		when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
 		when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(true);
+		when(reviewContentPolicyValidator.containsForbiddenContent("Great product!")).thenReturn(false);
 		when(reviewRepository.save(any(Review.class))).thenAnswer(i -> i.getArgument(0));
 
 		// Act
@@ -117,6 +121,7 @@ public class ReviewServiceTest {
 		when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
 		when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
 				.thenReturn(true);
+		when(reviewContentPolicyValidator.containsForbiddenContent("Good product")).thenReturn(false);
 		when(reviewRepository.save(any(Review.class))).thenAnswer(i -> i.getArgument(0));
 
 		// Act
@@ -127,6 +132,21 @@ public class ReviewServiceTest {
 		assertEquals(4, result.getRating());
 		assertTrue(result.isVerifiedPurchase());
 		assertTrue(result.isAnonymous());
+	}
+
+	@Test
+	void testCreateReview_ForbiddenContentBlocked() {
+		when(productRepository.findById(100L)).thenReturn(Optional.of(testProduct));
+		when(reviewRepository.findByProductIdAndUserId(100L, 1L)).thenReturn(Optional.empty());
+		when(orderRepository.existsByUserIdAndProductIdAndStatusIn(eq(1L), eq(100L), anyList()))
+				.thenReturn(true);
+		when(reviewContentPolicyValidator.containsForbiddenContent("go back to your country")).thenReturn(true);
+
+		RuntimeException ex = assertThrows(RuntimeException.class,
+				() -> reviewService.createReview(testUser, 100L, 4, "go back to your country", false));
+
+		assertEquals("Review contains disallowed content. Please revise your text.", ex.getMessage());
+		verify(reviewRepository, never()).save(any(Review.class));
 	}
 
 	@Test

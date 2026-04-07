@@ -26,6 +26,7 @@ import kood.eshop.product.entity.ProductImage;
 import kood.eshop.product.repository.ProductBrandRepository;
 import kood.eshop.product.repository.ProductCategoryRepository;
 import kood.eshop.product.repository.ProductRepository;
+import kood.eshop.product.repository.ProductTypeRepository;
 import kood.eshop.review.repository.ReviewRepository;
 import kood.eshop.review.repository.ReviewVoteRepository;
 import kood.eshop.upload.service.FileUploadService;
@@ -47,6 +48,8 @@ class AdminDashboardServiceDeleteProductTest {
     private ProductCategoryRepository categoryRepository;
     @Mock
     private ProductBrandRepository brandRepository;
+    @Mock
+    private ProductTypeRepository typeRepository;
     @Mock
     private OrderService orderService;
     @Mock
@@ -71,6 +74,7 @@ class AdminDashboardServiceDeleteProductTest {
                 reviewRepository,
                 categoryRepository,
                 brandRepository,
+                typeRepository,
                 orderService,
                 emailHashService,
                 fileUploadService,

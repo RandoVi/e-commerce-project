@@ -114,7 +114,7 @@ services:
       RECAPTCHA_V3_SECRET: ${RECAPTCHA_V3_SECRET:-6LdV7AAsAAAAACtqPNIXkIXKJk87g1Yp40etMBj3}
       RECAPTCHA_V2_SECRET: ${RECAPTCHA_V2_SECRET:-6Lft_AAsAAAAAGdnBKFkSakCkBuMNMlDscOW1l7E}
       APP_BASE_URL: ${APP_BASE_URL:-https://localhost}
-      APP_UPLOAD_DIR: ${APP_UPLOAD_DIR:-/app/uploads}
+      APP_UPLOAD_DIR: ${APP_UPLOAD_DIR:-/app/backend/uploads}
       APP_UPLOAD_BASE_URL: ${APP_UPLOAD_BASE_URL:-http://localhost:8080/api/files}
       APP_AUTH_ENABLED: ${APP_AUTH_ENABLED:-true}
       APP_RATE_LIMITING_ENABLED: ${APP_RATE_LIMITING_ENABLED:-true}
@@ -149,7 +149,6 @@ services:
       start_period: 60s
     volumes:
       - ./backend:/app/backend
-      - ./backend/uploads:/app/uploads
     networks:
       - app-network
 

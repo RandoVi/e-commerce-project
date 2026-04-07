@@ -86,7 +86,7 @@ export default function AdminReviewsPage() {
     return (
         <div className={styles.adminContainer}>
             <div className={styles.headerWithBack}>
-                <h1 className={styles.heading}>Review Moderation</h1>
+                <h1 className={styles.heading}>Review Moderation Queue</h1>
                 <Link href="/admin" className={styles.backButton}>← Back to Dashboard</Link>
             </div>
             <div className={styles.controls}>
@@ -119,7 +119,7 @@ export default function AdminReviewsPage() {
                 </select>
             </div>
             {reviews.length === 0 ? (
-                <p>No pending reviews to moderate.</p>
+                <p>No pending or reported reviews to moderate.</p>
             ) : displayedReviews.length === 0 ? (
                 <p className={styles.noResults}>No reviews match the selected filters.</p>
             ) : (
@@ -131,6 +131,9 @@ export default function AdminReviewsPage() {
                                 <span className={styles.rating}>{'★'.repeat(review.rating)}</span>
                             </div>
                             <div className={styles.userInfo}>By: {review.userName}</div>
+                            {(review.reportCount ?? 0) > 0 && (
+                                <div className={styles.reportBadge}>Reported {review.reportCount} time{review.reportCount > 1 ? 's' : ''}</div>
+                            )}
                             <p className={styles.comment}>{review.comment}</p>
                             <div className={styles.actions}>
                                 <button onClick={() => handleApproveReview(review.id)} className={styles.btnApprove}>Approve</button>

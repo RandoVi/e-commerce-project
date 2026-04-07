@@ -23,6 +23,7 @@ import kood.eshop.review.entity.Review;
 import kood.eshop.review.entity.ReviewStatus;
 import kood.eshop.review.entity.ReviewVote;
 import kood.eshop.review.entity.ReviewVote.VoteType;
+import kood.eshop.review.moderation.ReviewContentPolicyValidator;
 import kood.eshop.review.repository.ReviewRepository;
 import kood.eshop.review.repository.ReviewVoteRepository;
 import kood.security.auth.entity.UserInfo;
@@ -41,6 +42,9 @@ public class ReviewService {
 
 	@Autowired
 	private OrderRepository orderRepository;
+
+	@Autowired
+	private ReviewContentPolicyValidator reviewContentPolicyValidator;
 
 	/**
 	 * Create a product review (verifies purchase first)
@@ -64,15 +68,15 @@ public class ReviewService {
 			throw new DuplicateReviewException("You have already reviewed this product");
 		}
 
+		if (reviewContentPolicyValidator.containsForbiddenContent(comment)) {
+			throw new RuntimeException("Review contains disallowed content. Please revise your text.");
+		}
+
 		// Create review with verified purchase flag
 		Review review = new Review(product, user, rating, comment);
 		review.setVerifiedPurchase(true); // We know they purchased since we checked eligibility
 		review.setAnonymous(anonymous);
-
-		// Auto-approve if no comment (rating-only reviews from verified purchasers)
-		if (comment == null || comment.trim().isEmpty()) {
-			review.setStatus(ReviewStatus.APPROVED);
-		}
+		review.setStatus(ReviewStatus.APPROVED);
 
 		Review saved = reviewRepository.save(review);
 		updateProductRating(productId);
@@ -167,7 +171,20 @@ public class ReviewService {
 	 * Get pending reviews for moderation
 	 */
 	public Page<Review> getPendingReviews(Pageable pageable) {
-		return reviewRepository.findByStatus(ReviewStatus.PENDING, pageable);
+		return reviewRepository.findPendingOrReported(pageable);
+	}
+
+	@Transactional
+	@CacheEvict(value = { "product-reviews", "pending-reviews", "products", "product", "product-search",
+			"featured-products" }, allEntries = true)
+	public void reportReview(Long reviewId, @NonNull UserInfo user, String reason) {
+		Review review = reviewRepository.findById(Objects.requireNonNull(reviewId))
+				.orElseThrow(() -> new RuntimeException("Review not found"));
+		if (review.getUser() != null && review.getUser().getId().equals(user.getId())) {
+			throw new RuntimeException("You cannot report your own review");
+		}
+		review.report(reason);
+		reviewRepository.save(review);
 	}
 
 	/**
@@ -278,9 +295,11 @@ public class ReviewService {
 				review.getHelpfulVotes(),
 				review.getUnhelpfulVotes(),
 				review.getStatus().toString(),
+				review.getReportCount(),
 				review.isVerifiedPurchase(),
 				review.isAnonymous(),
 				userPic,
 				productThumb);
 	}
+
 }

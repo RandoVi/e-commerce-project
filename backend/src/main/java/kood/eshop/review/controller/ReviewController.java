@@ -15,6 +15,7 @@ import kood.security.auth.entity.UserInfo;
 
 import jakarta.validation.Valid;
 import kood.eshop.review.dto.CreateReviewRequest;
+import kood.eshop.review.dto.ReportReviewRequest;
 import kood.eshop.review.dto.ReviewDTO;
 import java.util.Objects;
 import kood.eshop.review.exception.DuplicateReviewException;
@@ -99,6 +100,22 @@ public class ReviewController {
 		}
 		try {
 			reviewService.voteUnhelpful(reviewId, user);
+			return ResponseEntity.ok().build();
+		} catch (RuntimeException e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	@PostMapping("/{reviewId}/report")
+	public ResponseEntity<?> reportReview(
+			@AuthenticationPrincipal UserInfo user,
+			@PathVariable Long reviewId,
+			@Valid @RequestBody ReportReviewRequest request) {
+		if (user == null) {
+			return ResponseEntity.status(401).body("Authentication required");
+		}
+		try {
+			reviewService.reportReview(reviewId, user, request.reason);
 			return ResponseEntity.ok().build();
 		} catch (RuntimeException e) {
 			return ResponseEntity.badRequest().body(e.getMessage());

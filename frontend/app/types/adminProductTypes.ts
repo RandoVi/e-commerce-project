@@ -9,6 +9,8 @@ export interface Product {
     categoryName: string;
     brandId?: number;
     brandName?: string;
+    typeIds?: number[];
+    typeNames?: string[];
     category?: { name: string };
     imageUrls: string[];
     active: boolean;

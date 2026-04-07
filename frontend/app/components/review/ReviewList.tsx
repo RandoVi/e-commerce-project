@@ -5,9 +5,8 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import StarRating from './StarRating';
 import ReviewForm from './ReviewForm';
-import { fetchReviews, createReview, checkHasReviewed } from '../../services/reviewService';
+import { fetchReviews, createReview, checkHasReviewed, reportReview } from '../../services/reviewService';
 import { fetchWithRefresh } from '../../services/fetchWithRefresh';
-import { approveReview as adminApproveReview, rejectReview as adminRejectReview } from '../../services/adminService';
 import { hasPurchasedProduct } from '../../services/purchaseService';
 
 import type { Review } from '../../types/review';
@@ -21,42 +20,11 @@ interface ReviewListProps {
 export default function ReviewList({ productId, user, onReviewSubmitted }: ReviewListProps) {
   const [canReview, setCanReview] = useState(false);
   const [checkingPurchase, setCheckingPurchase] = useState(true);
-  const [pendingReview, setPendingReview] = useState<Review | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [hasReviewed, setHasReviewed] = useState<boolean | null>(null); // null = checking, true = reviewed, false = not reviewed
-
-  // Helper to check if user is admin
-  const isAdmin = user?.roles?.includes('ADMIN');
-
-  // Admin moderation handlers
-  const handleApprove = async (reviewId: number) => {
-    try {
-      await adminApproveReview(reviewId);
-      setLoading(true);
-      fetchReviews(productId, 0)
-        .then(data => setReviews(data))
-        .finally(() => setLoading(false));
-    } catch (err) {
-      alert('Failed to approve review');
-    }
-  };
-
-  const handleReject = async (reviewId: number) => {
-    const reason = prompt('Reason for rejection:');
-    if (!reason) return;
-    try {
-      await adminRejectReview(reviewId, reason);
-      setLoading(true);
-      fetchReviews(productId, 0)
-        .then(data => setReviews(data))
-        .finally(() => setLoading(false));
-    } catch (err) {
-      alert('Failed to reject review');
-    }
-  };
 
   // Mask name utility
   function maskName(name: string): string {
@@ -132,6 +100,21 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
     }
   };
 
+  const handleReport = async (reviewId: number) => {
+    if (!user) {
+      alert('Please sign in to report reviews.');
+      return;
+    }
+    const reason = prompt('Report reason (optional):') ?? '';
+    try {
+      await reportReview(reviewId, reason.trim());
+      alert('Review reported. Admins will moderate it.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to report review';
+      alert(message);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -152,10 +135,7 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
 
   // Review submission handler
   const handleReviewSubmit = async (rating: number, comment: string, anonymous: boolean) => {
-    const review = await createReview({ productId, rating, comment, anonymous });
-    if (review.status === 'PENDING') {
-      setPendingReview(review);
-    }
+    await createReview({ productId, rating, comment, anonymous });
     onReviewSubmitted?.();
     // Mark as reviewed after successful submission
     setHasReviewed(true);
@@ -182,14 +162,6 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
             ✓ You've already reviewed this product
           </div>
         ) : null}
-        {pendingReview && (
-          <div className={styles.pendingReview}>
-            <h4>Your review is pending moderation:</h4>
-            <StarRating rating={pendingReview.rating} readonly size="small" />
-            <p>{pendingReview.comment}</p>
-            <span className={styles.pendingStatus}>Pending</span>
-          </div>
-        )}
       </div>
     );
   }
@@ -209,14 +181,6 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
           ✓ You've already reviewed this product
         </div>
       ) : null}
-      {pendingReview && (
-        <div className={styles.pendingReview}>
-          <h4>Your review is pending moderation:</h4>
-          <StarRating rating={pendingReview.rating} readonly size="small" />
-          <p>{pendingReview.comment}</p>
-          <span className={styles.pendingStatus}>Pending</span>
-        </div>
-      )}
       {reviews.map(review => {
         const isUserOwnReview = user && user.id && review.userId === user.id;
         return (
@@ -253,15 +217,6 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
             </div>
 
             {review.comment && <p className={styles.reviewComment}>{review.comment}</p>}
-
-            {/* Admin moderation controls for pending reviews */}
-            {isAdmin && review.status === 'PENDING' && (
-              <div className={styles.adminModeration}>
-                <button onClick={() => handleApprove(review.id)} className={styles.btnApprove}>Approve</button>
-                <button onClick={() => handleReject(review.id)} className={styles.btnReject}>Reject</button>
-              </div>
-            )}
-
             <div className={styles.reviewFooter}>
               <span className={styles.helpfulText}>Was this helpful?</span>
               <button onClick={() => handleVote(review.id, true)} className={styles.voteBtn} disabled={!canVote}>
@@ -270,6 +225,11 @@ export default function ReviewList({ productId, user, onReviewSubmitted }: Revie
               <button onClick={() => handleVote(review.id, false)} className={styles.voteBtn} disabled={!canVote}>
                 👎 Not Helpful ({review.unhelpfulVotes})
               </button>
+              {user && !isUserOwnReview && (
+                <button onClick={() => handleReport(review.id)} className={styles.voteBtn}>
+                  🚩 Report
+                </button>
+              )}
               {!user && <span className={styles.voteHint}>Sign in to vote</span>}
               {user && !canVote && <span className={styles.voteHint}>You must not have purchased to vote</span>}
             </div>

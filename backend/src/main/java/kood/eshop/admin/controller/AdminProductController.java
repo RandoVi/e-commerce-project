@@ -46,6 +46,11 @@ public class AdminProductController {
 		return ResponseEntity.ok(adminService.getAllProducts(page, size, search, categoryId));
 	}
 
+	@GetMapping("/{id}")
+	public ResponseEntity<AdminProductDTO> getProductById(@PathVariable Long id) {
+		return ResponseEntity.ok(adminService.getProductById(id));
+	}
+
 	@PostMapping
 	public ResponseEntity<AdminProductDTO> createProduct(@Valid @RequestBody CreateProductRequest request) {
 		return ResponseEntity.ok(adminService.createProduct(request));
@@ -63,7 +68,8 @@ public class AdminProductController {
 			@RequestParam BigDecimal price,
 			@RequestParam int quantity,
 			@RequestParam String sku,
-			@RequestParam(required = false) Long categoryId,
+			@RequestParam Long categoryId,
+			@RequestParam List<Long> typeIds,
 			@RequestParam(required = false) String brand,
 			@RequestParam int lengthMm,
 			@RequestParam int widthMm,
@@ -79,7 +85,7 @@ public class AdminProductController {
 
 			// Create product request with uploaded image URLs
 			CreateProductRequest request = new CreateProductRequest(
-					name, description, price, quantity, sku, categoryId, brand, imageUrls,
+					name, description, price, quantity, sku, categoryId, typeIds, brand, imageUrls,
 					lengthMm, widthMm, heightMm, weightGrams);
 
 			AdminProductDTO product = adminService.createProduct(request);
@@ -114,7 +120,8 @@ public class AdminProductController {
 			@RequestParam BigDecimal price,
 			@RequestParam int quantity,
 			@RequestParam String sku,
-			@RequestParam(required = false) Long categoryId,
+			@RequestParam Long categoryId,
+			@RequestParam List<Long> typeIds,
 			@RequestParam(required = false) String brand,
 			@RequestParam(required = false) boolean active,
 			@RequestParam(required = false) Integer lengthMm,
@@ -140,7 +147,7 @@ public class AdminProductController {
 
 			// Create update request with all image URLs
 			UpdateProductRequest request = new UpdateProductRequest(
-					name, description, price, quantity, sku, brand, categoryId, allImageUrls, active,
+					name, description, price, quantity, sku, brand, categoryId, typeIds, allImageUrls, active,
 					lengthMm, widthMm, heightMm, weightGrams);
 
 			AdminProductDTO product = adminService.updateProduct(id, request);

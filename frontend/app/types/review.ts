@@ -13,6 +13,7 @@ export interface Review {
   updatedAt: string;
   helpfulVotes: number;
   unhelpfulVotes: number;
+  reportCount?: number;
   verifiedPurchase: boolean;
   anonymous: boolean;
   status: string;

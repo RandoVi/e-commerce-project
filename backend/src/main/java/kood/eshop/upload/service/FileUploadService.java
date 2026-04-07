@@ -19,8 +19,6 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class FileUploadService {
 
-    private static final String FALLBACK_UPLOAD_DIR_NAME = "i-love-shopping-uploads";
-
     @Value("${app.upload.dir:uploads}")
     private String uploadDir;
 
@@ -77,9 +75,7 @@ public class FileUploadService {
         // Generate unique filename with sanitization
         String uniqueFilename = generateUniqueFilename(originalFilename);
 
-        // Resolve a writable upload directory. Prefer the configured location,
-        // but fall back to the system temp directory when the workspace mount is
-        // read-only or owned by another user.
+        // Resolve a writable upload directory from the configured location.
         Path uploadPath = getWritableUploadPath();
 
         // Save file
@@ -196,14 +192,7 @@ public class FileUploadService {
 
     private List<Path> getCandidateUploadPaths() {
         Path primary = Paths.get(uploadDir).toAbsolutePath().normalize();
-        Path fallback = Paths.get(System.getProperty("java.io.tmpdir"), FALLBACK_UPLOAD_DIR_NAME)
-                .toAbsolutePath().normalize();
-
-        if (primary.equals(fallback)) {
-            return List.of(primary);
-        }
-
-        return List.of(primary, fallback);
+        return List.of(primary);
     }
 
     private Path getWritableUploadPath() throws IOException {

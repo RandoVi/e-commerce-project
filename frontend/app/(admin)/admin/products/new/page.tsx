@@ -7,6 +7,21 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 
+interface CategoryOption {
+    id: number;
+    name: string;
+}
+
+interface TypeOption {
+    id: number;
+    name: string;
+}
+
+interface BrandOption {
+    id: number;
+    name: string;
+}
+
 export default function NewProductPage() {
     const router = useRouter();
     const [formData, setFormData] = useState({
@@ -15,6 +30,7 @@ export default function NewProductPage() {
         price: '',
         quantity: '',
         categoryId: '',
+        typeIds: [] as string[],
         brand: '',
         sku: '',
         lengthMm: '',
@@ -22,10 +38,15 @@ export default function NewProductPage() {
         heightMm: '',
         weightGrams: ''
     });
+    const [categories, setCategories] = useState<CategoryOption[]>([]);
+    const [types, setTypes] = useState<TypeOption[]>([]);
+    const [brands, setBrands] = useState<BrandOption[]>([]);
+    const [loadingOptions, setLoadingOptions] = useState(true);
     const [images, setImages] = useState<File[]>([]);
     const [previewUrls, setPreviewUrls] = useState<string[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [typesExpanded, setTypesExpanded] = useState(false);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -50,10 +71,53 @@ export default function NewProductPage() {
     };
 
     useEffect(() => {
+        const fetchOptions = async () => {
+            setLoadingOptions(true);
+            try {
+                const [categoriesRes, typesRes, brandsRes] = await Promise.all([
+                    fetchWithRefresh('/api/admin/categories', { method: 'GET' }),
+                    fetchWithRefresh('/api/product-types', { method: 'GET' }),
+                    fetchWithRefresh('/api/brands', { method: 'GET' })
+                ]);
+
+                if (!categoriesRes || !('ok' in categoriesRes) || !categoriesRes.ok ||
+                    !typesRes || !('ok' in typesRes) || !typesRes.ok ||
+                    !brandsRes || !('ok' in brandsRes) || !brandsRes.ok) {
+                    return;
+                }
+
+                const categoriesData = await categoriesRes.json();
+                const typesData = await typesRes.json();
+                const brandsData = await brandsRes.json();
+
+                setCategories(Array.isArray(categoriesData) ? categoriesData : []);
+                setTypes(Array.isArray(typesData) ? typesData : []);
+                setBrands(Array.isArray(brandsData) ? brandsData : []);
+            } catch (optionsError) {
+                console.error(optionsError);
+            } finally {
+                setLoadingOptions(false);
+            }
+        };
+
+        fetchOptions();
+
         return () => {
             previewUrls.forEach((url) => URL.revokeObjectURL(url));
         };
     }, [previewUrls]);
+
+    const toggleType = (typeId: string) => {
+        setFormData((prev) => {
+            const isSelected = prev.typeIds.includes(typeId);
+            return {
+                ...prev,
+                typeIds: isSelected
+                    ? prev.typeIds.filter((id) => id !== typeId)
+                    : [...prev.typeIds, typeId]
+            };
+        });
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -79,8 +143,21 @@ export default function NewProductPage() {
                 return;
             }
 
+            if (categories.length > 0 && !formData.categoryId) {
+                setError('Please select a category.');
+                setSubmitting(false);
+                return;
+            }
+
+            if (types.length > 0 && formData.typeIds.length === 0) {
+                setError('Please select at least one product type.');
+                setSubmitting(false);
+                return;
+            }
+
             const hasImages = images.length > 0;
             let res: Response;
+            const selectedBrandName = brands.find((brand) => String(brand.id) === formData.brand)?.name || null;
 
             if (hasImages) {
                 const formDataToSend = new FormData();
@@ -88,8 +165,11 @@ export default function NewProductPage() {
                 formDataToSend.append('description', formData.description);
                 formDataToSend.append('price', formData.price);
                 formDataToSend.append('quantity', formData.quantity);
-                if (formData.categoryId) formDataToSend.append('categoryId', formData.categoryId);
-                if (formData.brand) formDataToSend.append('brand', formData.brand);
+                if (formData.categoryId) {
+                    formDataToSend.append('categoryId', formData.categoryId);
+                }
+                formData.typeIds.forEach((typeId) => formDataToSend.append('typeIds', typeId));
+                if (selectedBrandName) formDataToSend.append('brand', selectedBrandName);
                 formDataToSend.append('sku', formData.sku);
                 if (formData.lengthMm) formDataToSend.append('lengthMm', formData.lengthMm);
                 if (formData.widthMm) formDataToSend.append('widthMm', formData.widthMm);
@@ -115,7 +195,8 @@ export default function NewProductPage() {
                         quantity,
                         sku: formData.sku,
                         categoryId: formData.categoryId ? Number(formData.categoryId) : null,
-                        brand: formData.brand || null,
+                        typeIds: formData.typeIds.map((typeId) => Number(typeId)),
+                        brand: selectedBrandName,
                         imageUrls: [],
                         lengthMm,
                         widthMm,
@@ -172,12 +253,83 @@ export default function NewProductPage() {
 
                 <div className={styles.formRow}>
                     <div className={styles.formGroup}>
-                        <label className={styles.label}>Category ID</label>
-                        <input name="categoryId" type="number" value={formData.categoryId} onChange={handleChange} className={styles.input} />
+                        <label className={styles.label}>Category *</label>
+                        <select
+                            name="categoryId"
+                            value={formData.categoryId}
+                            onChange={handleChange}
+                            className={styles.input}
+                            required
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select a category</option>
+                            {categories.map((category) => (
+                                <option key={category.id} value={String(category.id)}>{category.name}</option>
+                            ))}
+                        </select>
                     </div>
                     <div className={styles.formGroup}>
                         <label className={styles.label}>Brand</label>
-                        <input name="brand" value={formData.brand} onChange={handleChange} className={styles.input} />
+                        <select
+                            name="brand"
+                            value={formData.brand}
+                            onChange={handleChange}
+                            className={styles.input}
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select a brand (optional)</option>
+                            {brands.map((brand) => (
+                                <option key={brand.id} value={String(brand.id)}>{brand.name}</option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+
+                <div className={styles.formGroup}>
+                    <label className={styles.label}>Product Types *</label>
+                    <div className={styles.toggleSection}>
+                        <button
+                            type="button"
+                            className={styles.toggleButton}
+                            onClick={() => setTypesExpanded((prev) => !prev)}
+                            disabled={loadingOptions}
+                        >
+                            {typesExpanded ? 'Hide product types' : 'Choose product types'}
+                            <span className={styles.toggleMeta}>{formData.typeIds.length} selected</span>
+                        </button>
+
+                        {typesExpanded && (
+                            <div className={styles.toggleList}>
+                                {types.length === 0 ? (
+                                    <p className={styles.helperText}>No product types available.</p>
+                                ) : (
+                                    <div className={styles.typeGrid}>
+                                        {types.map((type) => (
+                                            <label key={type.id} className={styles.checkboxRow}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.typeIds.includes(String(type.id))}
+                                                    onChange={() => toggleType(String(type.id))}
+                                                    disabled={loadingOptions}
+                                                />
+                                                <span>{type.name}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                    <div className={styles.selectedTypes}>
+                        {formData.typeIds.length === 0 ? (
+                            <span className={styles.helperText}>No product types selected yet.</span>
+                        ) : (
+                            types
+                                .filter((type) => formData.typeIds.includes(String(type.id)))
+                                .map((type) => (
+                                    <span key={type.id} className={styles.selectedTypeTag}>{type.name}</span>
+                                ))
+                        )}
                     </div>
                 </div>
 

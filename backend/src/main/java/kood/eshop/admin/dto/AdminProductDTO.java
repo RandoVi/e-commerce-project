@@ -8,18 +8,20 @@ import java.util.List;
  * Admin Product DTO
  */
 public record AdminProductDTO(
-                Long id,
-                String name,
-                String description,
-                BigDecimal price,
-                int quantity,
-                String sku,
-                Long categoryId,
-                String categoryName,
-                Long brandId,
-                String brandName,
-                List<String> imageUrls,
-                boolean active,
-                Instant createdAt,
-                Instant updatedAt) {
+        Long id,
+        String name,
+        String description,
+        BigDecimal price,
+        int quantity,
+        String sku,
+        Long categoryId,
+        String categoryName,
+        Long brandId,
+        String brandName,
+        List<Long> typeIds,
+        List<String> typeNames,
+        List<String> imageUrls,
+        boolean active,
+        Instant createdAt,
+        Instant updatedAt) {
 }

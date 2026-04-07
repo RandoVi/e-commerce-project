@@ -28,6 +28,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 	@Query("SELECT r FROM Review r JOIN FETCH r.product JOIN FETCH r.user WHERE r.status = :status")
 	Page<Review> findByStatus(@Param("status") ReviewStatus status, Pageable pageable);
 
+	@Query("SELECT r FROM Review r JOIN FETCH r.product JOIN FETCH r.user WHERE r.status = 'PENDING' OR r.reportCount > 0")
+	Page<Review> findPendingOrReported(Pageable pageable);
+
 	// Check if user has already reviewed a product
 	Optional<Review> findByProductIdAndUserId(Long productId, Long userId);
 
