@@ -1,4 +1,4 @@
-# I Love Shopping 3
+# E-commerce website - Campers Inc
 
 Full-stack e-commerce platform with Spring Boot backend, Next.js frontend, guest checkout, admin dashboard, and comprehensive security hardening.
 
